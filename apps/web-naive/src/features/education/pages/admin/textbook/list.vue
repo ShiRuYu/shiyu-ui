@@ -15,7 +15,7 @@ import { useVbenVxeGrid } from '#/adapter/vxe-table';
 import { deleteTextbook, getTextbookList } from '#/features/education/api';
 import { $t } from '#/locales';
 
-import { useColumns, useGridFormSchema } from './data';
+import { useColumns } from './data';
 import Form from './modules/form.vue';
 
 const [FormModal, formModalApi] = useVbenModal({
@@ -53,7 +53,6 @@ function onActionClick({
   }
 }
 const [Grid, gridApi] = useVbenVxeGrid({
-  formOptions: { schema: useGridFormSchema(), submitOnChange: true },
   gridOptions: {
     columns: useColumns(onActionClick),
     height: 'auto',
@@ -71,7 +70,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
       custom: true,
       export: false,
       refresh: true,
-      search: true,
+      search: false,
       zoom: true,
     },
   } as VxeTableGridOptions,

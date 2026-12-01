@@ -26,6 +26,76 @@ export const useAuthStore = defineStore('auth', () => {
   const router = useRouter();
   const loginLoading = ref(false);
 
+  /**
+   * 登录成功后建立会话（普通登录与验证码登录共用，入参与 loginApi /
+   * codeLoginApi 的返回值同形，都是后端 LoginResponseVO）：
+   * 写 token → 写租户上下文 → 并行拉用户信息 / 权限码 → 跳首页。
+   * 后置步骤任一失败都不能留下“半登录”态：token 已写入，
+   * 用户信息 / 权限码没拿到就直接清掉刚写入的 token 再抛错，
+   * 让调用方按登录失败处理，而不是带着有效 token 停在首页。
+   */
+  async function establishSession(
+    loginResult: Awaited<ReturnType<typeof loginApi>>,
+    onSuccess?: () => Promise<void> | void,
+  ) {
+    if (!loginResult.accessToken) {
+      throw new Error('登录响应缺少访问令牌');
+    }
+    accessStore.setAccessToken(loginResult.accessToken);
+
+    if (loginResult.tenants) userStore.setTenants(loginResult.tenants);
+    if (
+      loginResult.currentTenantId !== null &&
+      loginResult.currentTenantId !== undefined
+    ) {
+      userStore.setCurrentTenant(
+        loginResult.currentTenantId,
+        loginResult.tenantName ?? '',
+      );
+    }
+    if (
+      loginResult.homeTenantId !== null &&
+      loginResult.homeTenantId !== undefined
+    ) {
+      userStore.setHomeTenant(loginResult.homeTenantId);
+    }
+
+    let userInfo: UserInfo;
+    let accessCodes: string[];
+    try {
+      [userInfo, accessCodes] = await Promise.all([
+        fetchUserInfo(),
+        getAccessCodesApi(),
+      ]);
+    } catch (error) {
+      accessStore.setAccessToken(null);
+      throw error;
+    }
+
+    userStore.setUserInfo(userInfo);
+    accessStore.setAccessCodes(accessCodes);
+
+    if (accessStore.loginExpired) {
+      accessStore.setLoginExpired(false);
+    } else {
+      onSuccess
+        ? await onSuccess()
+        : await router.push(
+            userInfo.homePath || preferences.app.defaultHomePath,
+          );
+    }
+
+    if (userInfo?.realName) {
+      notification.success({
+        content: '登录成功',
+        description: `欢迎回来，${userInfo.realName}`,
+        duration: 3000,
+      });
+    }
+
+    return { userInfo };
+  }
+
   async function authLogin(
     params: Recordable<any>,
     onSuccess?: () => Promise<void> | void,
@@ -36,51 +106,7 @@ export const useAuthStore = defineStore('auth', () => {
       const loginResult = await loginApi(params);
 
       if (loginResult.accessToken) {
-        accessStore.setAccessToken(loginResult.accessToken);
-
-        if (loginResult.tenants) userStore.setTenants(loginResult.tenants);
-        if (
-          loginResult.currentTenantId !== null &&
-          loginResult.currentTenantId !== undefined
-        ) {
-          userStore.setCurrentTenant(
-            loginResult.currentTenantId,
-            loginResult.tenantName ?? '',
-          );
-        }
-        if (
-          loginResult.homeTenantId !== null &&
-          loginResult.homeTenantId !== undefined
-        ) {
-          userStore.setHomeTenant(loginResult.homeTenantId);
-        }
-
-        const [fetchUserInfoResult, accessCodes] = await Promise.all([
-          fetchUserInfo(),
-          getAccessCodesApi(),
-        ]);
-
-        userInfo = fetchUserInfoResult;
-        userStore.setUserInfo(userInfo);
-        accessStore.setAccessCodes(accessCodes);
-
-        if (accessStore.loginExpired) {
-          accessStore.setLoginExpired(false);
-        } else {
-          onSuccess
-            ? await onSuccess()
-            : await router.push(
-                userInfo.homePath || preferences.app.defaultHomePath,
-              );
-        }
-
-        if (userInfo?.realName) {
-          notification.success({
-            content: '登录成功',
-            description: `欢迎回来，${userInfo.realName}`,
-            duration: 3000,
-          });
-        }
+        userInfo = (await establishSession(loginResult, onSuccess)).userInfo;
       }
     } finally {
       loginLoading.value = false;
@@ -168,6 +194,7 @@ export const useAuthStore = defineStore('auth', () => {
   return {
     $reset,
     authLogin,
+    establishSession,
     fetchUserInfo,
     loginLoading,
     logout,

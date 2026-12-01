@@ -7,14 +7,10 @@ const requestMock = vi.hoisted(() => ({
   put: vi.fn(),
   upload: vi.fn(),
 }));
-const knowledgeStoreMock = vi.hoisted(() => ({
-  activeSpaceId: null as null | number,
-  loadSpaces: vi.fn(),
-  spaces: [] as Array<{ domainCode: string }>,
-}));
-
 vi.mock('#/shared/api/request', () => ({ requestClient: requestMock }));
-vi.mock('#/store', () => ({ useKnowledgeStore: () => knowledgeStoreMock }));
+vi.mock('@vben/stores', () => ({
+  useAccessStore: () => ({ accessToken: 'test-token' }),
+}));
 
 import * as documentApi from '../document';
 import * as enterpriseApi from '../enterprise';
@@ -38,8 +34,6 @@ import * as spaceApi from '../space';
 describe('knowledge feature transport facades', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    knowledgeStoreMock.activeSpaceId = null;
-    knowledgeStoreMock.spaces = [];
     requestMock.get.mockResolvedValue({ data: [] });
     requestMock.post.mockResolvedValue({ data: { ok: true } });
     requestMock.put.mockResolvedValue({ data: { ok: true } });
@@ -137,34 +131,47 @@ describe('knowledge feature transport facades', () => {
     await documentApi.replaceKnowledgeDocumentPoints(1, [2]);
     await documentApi.replaceKnowledgePointDocuments(2, [1]);
     await documentApi.getDocumentVersions(1);
-    await documentApi.previewDocument(1);
-    expect(requestMock.get).toHaveBeenCalledWith(
-      '/api/knowledge/documents/1/preview',
-      { responseReturn: 'body', responseType: 'blob' },
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(new Blob(['preview'])));
+    await expect(documentApi.previewDocument(1)).resolves.toBeInstanceOf(
+      Blob,
     );
+    expect(fetchSpy).toHaveBeenCalledWith(
+      '/api/knowledge/documents/1/preview',
+      { headers: { Authorization: 'Bearer test-token' } },
+    );
+    fetchSpy.mockRestore();
     await documentApi.rollbackDocument(1, 2);
-    await documentApi.rejectDocument(1, 'needs changes');
-    await documentApi.submitDocument(1);
-    await documentApi.approveDocument(1);
-    await documentApi.publishDocument(1);
 
     await pointApi.getKnowledgePoint(1);
     await pointApi.getKnowledgePointGraph(1);
-    await pointApi.getKnowledgePointPath(1);
     await pointApi.findKnowledgePointPath(1, 2);
+    await pointApi.getKnowledgePointPrerequisites(1, [2, 3]);
+    expect(requestMock.get).toHaveBeenCalledWith(
+      '/api/knowledge/points/1/prerequisites',
+      { params: { masteredIds: [2, 3] } },
+    );
     await pointApi.getKnowledgePoints(3, { pageNum: 1, pageSize: 10 });
     await pointApi.createKnowledgePoint(3, payload);
     await pointApi.updateKnowledgePoint(1, payload);
     await pointApi.deleteKnowledgePoint(1);
+    requestMock.get.mockResolvedValueOnce({ items: [] });
     await expect(pointApi.getKnowledgePointOptions()).resolves.toEqual([]);
-    knowledgeStoreMock.spaces = [{ domainCode: 'GENERAL' }];
-    knowledgeStoreMock.activeSpaceId = 3;
-    requestMock.get.mockResolvedValueOnce({
-      items: [{ id: 7, code: 'K7', name: 'Point 7' }],
-    });
+    requestMock.get
+      .mockResolvedValueOnce({
+        items: [{ id: 3, code: 'default', name: 'Default' }],
+      })
+      .mockResolvedValueOnce({
+        items: [{ id: 7, code: 'K7', name: 'Point 7' }],
+      });
     await expect(
       pointApi.getKnowledgePointOptions('EDUCATION'),
     ).resolves.toEqual([{ id: 7, name: '[K7] Point 7' }]);
+    // 选项函数独立请求空间列表，不再碰共享 store。
+    expect(requestMock.get).toHaveBeenCalledWith('/api/knowledge/spaces', {
+      params: { domainCode: 'EDUCATION', pageNum: 1, pageSize: 100 },
+    });
 
     await relationApi.getKnowledgeRelations(1);
     await relationApi.createKnowledgeRelation({
@@ -174,13 +181,11 @@ describe('knowledge feature transport facades', () => {
     });
     await relationApi.deleteKnowledgeRelation(1, 2, 'PREREQUISITE');
 
-    await spaceApi.getSpace(3);
     await spaceApi.getKnowledgeSpaceOptions();
     await spaceApi.getSpaceMembers(3);
-    await spaceApi.updateSpace(3, payload);
+    await spaceApi.updateSpace(3, { name: 'Updated', status: 1 });
     await spaceApi.deleteSpace(3);
     await spaceApi.replaceSpaceMembers(3, []);
-    await spaceApi.ensureDefaultSpace();
 
     await evaluationApi.getKnowledgeEvaluations(3, 1, 10);
     await evaluationApi.createKnowledgeEvaluation({
@@ -214,7 +219,6 @@ describe('knowledge feature transport facades', () => {
     await enterpriseApi.getJobs({ pageNum: 1, pageSize: 10, spaceId: 3 });
     await enterpriseApi.retryJob(1);
     await enterpriseApi.cancelJob(1);
-    await enterpriseApi.hybridSearch({ spaceId: 3, query: 'q' });
     await enterpriseApi.rebuildSpaceIndex(3);
     await enterpriseApi.getEmbeddedRuntimeStatus();
     await enterpriseApi.getKnowledgeAudits({ pageNum: 1, pageSize: 10 });

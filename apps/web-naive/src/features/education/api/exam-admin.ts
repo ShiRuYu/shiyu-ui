@@ -1,13 +1,9 @@
+import type { PageResult } from '../model';
+
 import { requestClient } from '#/shared/api/request';
 
 export namespace EducationAdminExamApi {
-  export interface PageResult<T> {
-    items: T[];
-    total: number;
-  }
-
   export interface Exam {
-    [key: string]: any;
     id: number;
     name: string;
     type: string;
@@ -23,14 +19,24 @@ export namespace EducationAdminExamApi {
 }
 
 async function getExamList(pageNum = 1, pageSize = 10) {
-  return requestClient.get<
-    EducationAdminExamApi.PageResult<EducationAdminExamApi.Exam>
-  >('/api/education/exam', { params: { pageNum, pageSize } });
+  return requestClient.get<PageResult<EducationAdminExamApi.Exam>>(
+    '/api/education/exam',
+    { params: { pageNum, pageSize } },
+  );
 }
 
 async function getExamById(id: number) {
   return requestClient.get<EducationAdminExamApi.Exam>(
     `/api/education/exam/${id}`,
+  );
+}
+
+async function getExamBySubject(subjectCode: string) {
+  return requestClient.get<EducationAdminExamApi.Exam[]>(
+    '/api/education/exam/subject',
+    {
+      params: { subjectCode },
+    },
   );
 }
 
@@ -69,6 +75,7 @@ export {
   createExam,
   deleteExam,
   getExamById,
+  getExamBySubject,
   getExamList,
   publishExam,
   replaceExamComposition,

@@ -9,6 +9,7 @@ import { getKnowledgeDomainLabel } from '#/features/knowledge/api';
 import { useKnowledgeStore } from '#/store';
 
 import KnowledgeStatusTag from './knowledge-status-tag.vue';
+import { formatBackendDateTime } from '#/features/knowledge/utils/date';
 
 defineProps<{ loading?: boolean; showImport?: boolean }>();
 const emit = defineEmits<{ import: []; refresh: [] }>();
@@ -26,8 +27,9 @@ const subtitle = computed(() => {
 
 async function changeSpace(value: null | number) {
   if (!value) return;
+  // 只靠各页对 activeSpaceId 的 watcher 刷新，不再额外 emit('refresh')，
+  // 否则一次切换会发两遍列表请求。
   await store.switchSpace(value);
-  emit('refresh');
 }
 </script>
 
@@ -63,7 +65,7 @@ async function changeSpace(value: null | number) {
           >
           <span
             >更新于
-            {{ new Date(activeSpace.updateTime).toLocaleString() }}</span
+            {{ formatBackendDateTime(activeSpace.updateTime) }}</span
           >
         </div>
       </div>

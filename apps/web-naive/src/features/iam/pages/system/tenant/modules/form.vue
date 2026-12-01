@@ -11,6 +11,7 @@ import { useVbenModal } from '@vben/common-ui';
 import { IconifyIcon } from '@vben/icons';
 
 import {
+  NAlert,
   NButton,
   NCheckbox,
   NCollapse,
@@ -26,28 +27,27 @@ import {
 
 import { useVbenForm } from '#/adapter/form';
 import { message } from '#/adapter/naive';
+import {
+  filterAuthCodesByKeyword,
+  groupAuthCodesByModule,
+} from '#/features/iam/composables/use-auth-code-groups';
+import type {
+  AuthCodeModuleGroup,
+  AuthCodeResourceGroup,
+} from '#/features/iam/composables/use-auth-code-groups';
+import {
+  countMenuNodes,
+  getCheckedMenuIdsWithAncestors,
+} from '#/features/iam/composables/use-menu-tree';
 import { getAuthCodeOptions } from '#/features/iam/api';
 import { getMenuList } from '#/features/iam/api';
-import { createTenant, updateTenant } from '#/features/iam/api';
+import { createTenant, getTenantList, updateTenant } from '#/features/iam/api';
 import { $t } from '#/locales';
 
 import { useSchema } from '../data';
 
-interface FlatMenu {
-  hasChildren: boolean;
-  id: number;
-  parentId?: number;
-}
-
-interface ResourceGroup {
-  children: AuthCodeApi.AuthCodeOption[];
-  resource: string;
-}
-
-interface ModuleGroup {
-  module: string;
-  resources: ResourceGroup[];
-}
+type ResourceGroup = AuthCodeResourceGroup<AuthCodeApi.AuthCodeOption>;
+type ModuleGroup = AuthCodeModuleGroup<AuthCodeApi.AuthCodeOption>;
 
 const emit = defineEmits(['success']);
 const formData = ref<SystemTenantApi.SystemTenant>();
@@ -71,36 +71,31 @@ const getTitle = computed(() => {
     : $t('ui.actionTitle.create', [$t('system.tenant.name')]);
 });
 
-const filteredAuthCodeOptions = computed(() => {
-  const value = authCodeKeyword.value.trim().toLowerCase();
-  if (!value) return authCodeOptions.value;
-  return authCodeOptions.value.filter((item) =>
-    [item.name, item.code, item.module, item.resource, item.action].some(
-      (field) => field.toLowerCase().includes(value),
-    ),
-  );
-});
+const filteredAuthCodeOptions = computed(() =>
+  filterAuthCodesByKeyword(authCodeOptions.value, authCodeKeyword.value),
+);
 
-const moduleGroups = computed<ModuleGroup[]>(() => {
-  const modules = new Map<string, Map<string, AuthCodeApi.AuthCodeOption[]>>();
-  filteredAuthCodeOptions.value.forEach((item) => {
-    const resources = modules.get(item.module) ?? new Map();
-    const resource = item.resource || '-';
-    const items = resources.get(resource) ?? [];
-    items.push(item);
-    resources.set(resource, items);
-    modules.set(item.module, resources);
-  });
-  return [...modules.entries()].map(([module, resources]) => ({
-    module,
-    resources: [...resources.entries()].map(([resource, children]) => ({
-      children,
-      resource,
-    })),
-  }));
-});
+const moduleGroups = computed<ModuleGroup[]>(() =>
+  groupAuthCodesByModule(filteredAuthCodeOptions.value),
+);
 
 const selectedAuthCodeCount = computed(() => selectedAuthCodeIds.value.length);
+
+/** NTree 只认 TreeOption：把 SystemMenu 树逐项映射（children 递归处理）。 */
+function toMenuTreeOptions(
+  menus: SystemMenuApi.SystemMenu[],
+): TreeOption[] {
+  return menus.map((menu) => ({
+    children:
+      menu.children && menu.children.length > 0
+        ? toMenuTreeOptions(menu.children)
+        : undefined,
+    key: menu.id,
+    label: menu.meta?.title || menu.name,
+  }));
+}
+
+const menuTreeOptions = computed(() => toMenuTreeOptions(menuTree.value));
 
 const [Form, formApi] = useVbenForm({
   layout: 'vertical',
@@ -109,56 +104,61 @@ const [Form, formApi] = useVbenForm({
   wrapperClass: 'grid-cols-1',
 });
 
-function flattenMenus(
+function findMenuById(
   menus: SystemMenuApi.SystemMenu[],
-  parentId?: number,
-): FlatMenu[] {
-  return menus.flatMap((menu) => {
-    const children = menu.children ?? [];
-    return [
-      {
-        hasChildren: children.length > 0,
-        id: Number(menu.id),
-        parentId,
-      },
-      ...flattenMenus(children, Number(menu.id)),
-    ];
-  });
-}
-
-function getCheckedMenuIds(treeKeys: number[]) {
-  const menuMap = new Map(
-    flattenMenus(menuTree.value).map((menu) => [menu.id, menu]),
-  );
-  const checkedIds = new Set<number>();
-  for (const id of treeKeys) {
-    let current = menuMap.get(id);
-    while (current) {
-      checkedIds.add(current.id);
-      current = current.parentId ? menuMap.get(current.parentId) : undefined;
-    }
+  id: number,
+): SystemMenuApi.SystemMenu | undefined {
+  for (const menu of menus) {
+    if (menu.id === id) return menu;
+    const found = findMenuById(menu.children ?? [], id);
+    if (found) return found;
   }
-  return [...checkedIds];
-}
-
-function getAllLeafMenuIds() {
-  return flattenMenus(menuTree.value)
-    .filter((menu) => !menu.hasChildren)
-    .map((menu) => menu.id);
+  return undefined;
 }
 
 function renderMenuLabel({ option }: { option: TreeOption }) {
-  const icon = (option as SystemMenuApi.SystemMenu).meta?.icon;
-  const title =
-    (option as SystemMenuApi.SystemMenu).meta?.title ||
-    option.label ||
-    option.key;
+  // TreeOption 本身不带 meta：按 key 回查原始 SystemMenu 树取图标/标题，
+  // 不把 TreeOption 强转成 SystemMenu。
+  const menu =
+    typeof option.key === 'number'
+      ? findMenuById(menuTree.value, option.key)
+      : undefined;
+  const icon = menu?.meta?.icon;
+  const title = menu?.meta?.title || option.label || option.key;
   return icon
     ? h('span', { class: 'flex items-center gap-1' }, [
         h(IconifyIcon, { class: 'size-4 shrink-0', icon }),
         h('span', String(title)),
       ])
     : h('span', String(title));
+}
+
+/** 收集一棵租户子树全部 id（含根节点自身），用于父租户防成环校验 */
+function collectTenantSubtreeIds(
+  node: SystemTenantApi.SystemTenant,
+): Set<number> {
+  const ids = new Set<number>([node.id]);
+  (node.children ?? []).forEach((child) => {
+    collectTenantSubtreeIds(child).forEach((id) => ids.add(id));
+  });
+  return ids;
+}
+
+/** targetId 是否落在 ancestorId 的子树里（含自身） */
+function isInTenantSubtree(
+  nodes: SystemTenantApi.SystemTenant[],
+  ancestorId: number,
+  targetId: number,
+): boolean {
+  for (const node of nodes) {
+    if (node.id === ancestorId) {
+      return collectTenantSubtreeIds(node).has(targetId);
+    }
+    if (isInTenantSubtree(node.children ?? [], ancestorId, targetId)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function idsOfResource(resource: ResourceGroup) {
@@ -193,10 +193,15 @@ function selectedIn(ids: number[]) {
   return ids.filter((id) => selectedAuthCodeIds.value.includes(id)).length;
 }
 
+/**
+ * 新建租户默认不勾选任何菜单与权限码（默认最小权限，P1-16）：
+ * 原先默认全选全部叶子菜单 + 全部权限码，新租户开箱即得全部管理权限。
+ * 用户按需勾选；提交时仍要求至少各选一项（见 onConfirm）。
+ */
 function resetInitializationSelections() {
-  checkedTreeKeys.value = getAllLeafMenuIds();
-  checkedMenuIds.value = getCheckedMenuIds(checkedTreeKeys.value);
-  selectedAuthCodeIds.value = authCodeOptions.value.map((item) => item.id);
+  checkedTreeKeys.value = [];
+  checkedMenuIds.value = [];
+  selectedAuthCodeIds.value = [];
   authCodeKeyword.value = '';
 }
 
@@ -216,10 +221,8 @@ const [Modal, modalApi] = useVbenModal<SystemTenantApi.SystemTenant>({
         );
         return;
       }
-      if (!values.adminPassword || String(values.adminPassword).length < 6) {
-        message.warning($t('system.tenant.adminPasswordMinLength'));
-        return;
-      }
+      // 管理员密码强度走 data.ts 里的 zod 规则（与后端同口径），
+      // 不再手工判 length < 6（P1-2）。
     }
     if (!formData.value?.id && checkedMenuIds.value.length === 0) {
       message.warning($t('system.tenant.selectAtLeastOneMenu'));
@@ -233,23 +236,40 @@ const [Modal, modalApi] = useVbenModal<SystemTenantApi.SystemTenant>({
     if (!valid) return;
 
     modalApi.lock();
-    const data = (await formApi.getValues()) as SystemTenantApi.SystemTenant & {
-      adminRoleCode?: string;
-    };
+    const data = await formApi.getValues();
     try {
-      const submitData = {
-        ...data,
-        ...(formData.value?.id
-          ? {}
-          : {
-              authCodeIds: selectedAuthCodeIds.value,
-              menuIds: checkedMenuIds.value,
-            }),
+      // 编辑时防成环：父租户不能选自身或自己的子孙（P1-19）。
+      if (formData.value?.id && data.parentId) {
+        const tree = await getTenantList();
+        if (
+          isInTenantSubtree(tree.items, formData.value.id, data.parentId)
+        ) {
+          message.error('父租户不能选择自身或其子孙租户');
+          return;
+        }
+      }
+      // adminRoleCode 只作表单默认值，不提交（原代码提交前 delete）。
+      const submitData: Omit<
+        SystemTenantApi.SystemTenant,
+        'createTime' | 'id' | 'updateTime'
+      > = {
+        address: data.address,
+        adminRoleName: data.adminRoleName,
+        code: data.code,
+        contactName: data.contactName,
+        contactPhone: data.contactPhone,
+        domain: data.domain,
+        intro: data.intro,
+        name: data.name,
+        parentId: data.parentId,
+        status: data.status,
       };
-      delete submitData.adminRoleCode;
-      if (formData.value?.id) {
-        delete submitData.adminUsername;
-        delete submitData.adminPassword;
+      if (!formData.value?.id) {
+        // 新建才提交管理员账号与初始菜单/权限码；编辑时后端保留原值。
+        submitData.adminPassword = data.adminPassword;
+        submitData.adminUsername = data.adminUsername;
+        submitData.authCodeIds = selectedAuthCodeIds.value;
+        submitData.menuIds = checkedMenuIds.value;
       }
       if (submitData.status !== undefined) {
         submitData.status = String(submitData.status);
@@ -264,8 +284,8 @@ const [Modal, modalApi] = useVbenModal<SystemTenantApi.SystemTenant>({
       );
       modalApi.close();
       emit('success');
-    } catch (error) {
-      console.error(error);
+    } catch {
+      // 请求失败由全局错误拦截器统一弹错，不在这里重复弹两遍。
     } finally {
       modalApi.lock(false);
     }
@@ -313,32 +333,38 @@ const [Modal, modalApi] = useVbenModal<SystemTenantApi.SystemTenant>({
 
       <NTabPane name="menus" :tab="$t('system.tenant.initialMenus')">
         <NSpin :show="initializationLoading">
+          <NAlert class="mb-2" type="info">
+            默认未勾选任何菜单（最小权限），请按需勾选；提交时至少选择一项。
+          </NAlert>
           <div class="mb-2 flex justify-end">
             <NTag type="info">
               {{
                 $t('system.tenant.menuSelected', [
                   checkedMenuIds.length,
-                  flattenMenus(menuTree).length,
+                  countMenuNodes(menuTree),
                 ])
               }}
             </NTag>
           </div>
           <NTree
             :checked-keys="checkedTreeKeys"
-            :data="menuTree"
+            :data="menuTreeOptions"
             :default-expand-all="true"
             :render-label="renderMenuLabel"
             block-line
             cascade
             checkable
             check-strategy="child"
-            key-field="id"
+            key-field="key"
             multiple
             style="max-height: 520px; padding: 4px 0; overflow: auto"
             @update:checked-keys="
               (keys) => {
                 checkedTreeKeys = keys.map(Number);
-                checkedMenuIds = getCheckedMenuIds(checkedTreeKeys);
+                checkedMenuIds = getCheckedMenuIdsWithAncestors(
+                  menuTree,
+                  checkedTreeKeys,
+                );
               }
             "
           />
@@ -347,6 +373,9 @@ const [Modal, modalApi] = useVbenModal<SystemTenantApi.SystemTenant>({
 
       <NTabPane name="auth-codes" :tab="$t('system.tenant.initialAuthCodes')">
         <div class="space-y-3">
+          <NAlert type="info">
+            默认未勾选任何权限码（最小权限），请按需勾选；提交时至少选择一项。
+          </NAlert>
           <div class="flex items-center gap-3">
             <NInput
               v-model:value="authCodeKeyword"

@@ -17,12 +17,18 @@ describe('knowledge status model', () => {
       'PUBLISHED',
       'ARCHIVED',
     ]);
-    expect(jobStatusOptions).toHaveLength(6);
+    // 任务状态里没有 COMPLETED：后端成功只写 SUCCEEDED，COMPLETED 只出现在阶段里。
+    expect(jobStatusOptions).toHaveLength(5);
+    expect(jobStatusOptions.map((item) => item.value)).not.toContain(
+      'COMPLETED',
+    );
+    // 与后端 RelationType 枚举一致，含 SIMILAR。
     expect(relationTypeOptions.map((item) => item.value)).toEqual([
       'PRE',
       'NEXT',
-      'RELATED',
       'INCLUDE',
+      'RELATED',
+      'SIMILAR',
       'BELONG',
     ]);
   });
@@ -33,6 +39,7 @@ describe('knowledge status model', () => {
     expect(getStatusLabel('CUSTOM')).toBe('CUSTOM');
     expect(getStageLabel(null)).toBe('-');
     expect(getStageLabel('EMBEDDING')).toBe('向量化');
+    expect(getStageLabel('RETRY_WAIT')).toBe('等待重试');
     expect(getStageLabel('CUSTOM')).toBe('CUSTOM');
   });
 

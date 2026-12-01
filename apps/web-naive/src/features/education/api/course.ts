@@ -1,13 +1,9 @@
+import type { PageResult } from '../model';
+
 import { requestClient } from '#/shared/api/request';
 
 export namespace EducationCourseApi {
-  export interface PageResult<T> {
-    items: T[];
-    total: number;
-  }
-
   export interface Course {
-    [key: string]: any;
     id: number;
     name: string;
     description: string;
@@ -42,16 +38,17 @@ async function getStudentCourseList(
   subjectCode?: string,
   grade?: number,
 ) {
-  return requestClient.get<
-    EducationCourseApi.PageResult<EducationCourseApi.Course>
-  >('/api/education/student-learning/courses', {
-    params: {
-      pageNum,
-      pageSize,
-      ...(subjectCode ? { subjectCode } : {}),
-      ...(grade ? { grade } : {}),
+  return requestClient.get<PageResult<EducationCourseApi.Course>>(
+    '/api/education/student-learning/courses',
+    {
+      params: {
+        pageNum,
+        pageSize,
+        ...(subjectCode ? { subjectCode } : {}),
+        ...(grade ? { grade } : {}),
+      },
     },
-  });
+  );
 }
 
 async function getStudentCourseDetail(id: number) {
@@ -61,33 +58,10 @@ async function getStudentCourseDetail(id: number) {
 }
 
 async function getCourseList(pageNum = 1, pageSize = 10) {
-  return requestClient.get<
-    EducationCourseApi.PageResult<EducationCourseApi.Course>
-  >('/api/education/course', {
-    params: { pageNum, pageSize },
-  });
-}
-
-async function getCourseById(id: number) {
-  return requestClient.get<EducationCourseApi.Course>(
-    `/api/education/course/${id}`,
-  );
-}
-
-async function getCourseBySubject(subjectCode: string) {
-  return requestClient.get<EducationCourseApi.Course[]>(
-    '/api/education/course/subject',
+  return requestClient.get<PageResult<EducationCourseApi.Course>>(
+    '/api/education/course',
     {
-      params: { subjectCode },
-    },
-  );
-}
-
-async function getCourseByGrade(grade: number) {
-  return requestClient.get<EducationCourseApi.Course[]>(
-    '/api/education/course/grade',
-    {
-      params: { grade },
+      params: { pageNum, pageSize },
     },
   );
 }
@@ -116,9 +90,6 @@ async function deleteCourse(id: number) {
 export {
   createCourse,
   deleteCourse,
-  getCourseByGrade,
-  getCourseById,
-  getCourseBySubject,
   getCourseList,
   getStudentCourseDetail,
   getStudentCourseList,

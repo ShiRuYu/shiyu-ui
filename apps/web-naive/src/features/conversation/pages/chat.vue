@@ -1,14 +1,7 @@
 <script lang="ts" setup>
 import type { AiAppSummary, AiRunEvent, RuntimeMode } from '#/features/agent';
 
-import {
-  computed,
-  nextTick,
-  onBeforeUnmount,
-  onMounted,
-  reactive,
-  ref,
-} from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 
 import { Page } from '@vben/common-ui';
 
@@ -30,78 +23,83 @@ import {
 import { listRuntimeApps } from '#/features/agent';
 import {
   createConversation,
-  editMessage,
   getConversationMessages,
-  getModelOptions,
   getPromptPreview,
   listBranches,
-  listConversations,
   useGenerationStream,
 } from '#/features/conversation';
-import { getPlatformOptions } from '#/features/model';
+import { useChatMessages } from '#/features/conversation/composables/use-chat-messages';
+import { useConversationSelection } from '#/features/conversation/composables/use-conversation-selection';
+import { useModelCatalog } from '#/features/conversation/composables/use-model-catalog';
 import { $t } from '#/locales';
 import { renderSafeMarkdown } from '#/utils/markdown';
 
-interface ChatMessage {
-  appId?: string;
-  content: string;
-  id: string;
-  persisted: boolean;
-  role: 'assistant' | 'system' | 'tool' | 'user';
-  reasoning?: string;
-  status?: 'error' | 'streaming';
-}
+const {
+  beginEdit,
+  createLocalMessage,
+  editingMessageId,
+  editingText,
+  input,
+  lastAgentAppId,
+  lastUsage,
+  messageListTruncated,
+  messages,
+  resetMessages,
+  saveEdit: saveMessageEdit,
+  setMessagesFromRemote,
+} = useChatMessages();
+const {
+  applyConversationModel,
+  catalogError,
+  loadPlatforms,
+  loadingModels,
+  loadingPlatforms,
+  markDisposed: markCatalogDisposed,
+  modelOptions,
+  onPlatformChange,
+  platformCodeOf,
+  platformOptions,
+  resetCatalog,
+  selectedModel,
+  selectedPlatformId,
+} = useModelCatalog();
+const {
+  activeConversationId,
+  branches,
+  conversations,
+  findConversation,
+  hasMoreConversations,
+  loadConversationList,
+  loadMoreConversations,
+  loadingMoreConversations,
+  markDisposed: markSelectionDisposed,
+  prependConversation,
+  resetSelection,
+  setActiveConversation,
+  switchingConversation,
+} = useConversationSelection({
+  onListError: () => {
+    catalogError.value = true;
+  },
+});
 
-const messages = ref<ChatMessage[]>([]);
-const input = ref('');
-const messageId = ref(0);
 const sending = ref(false);
-const switchingConversation = ref(false);
-const conversations = ref<
-  Array<{
-    id: string;
-    model?: string;
-    platform?: string;
-    sceneType?: string;
-    title?: string;
-  }>
->([]);
-const branches = ref<
-  Array<{ id: string; model?: string; platform?: string; title?: string }>
->([]);
-const editingMessageId = ref<string>();
-const editingText = ref('');
-const activeConversationId = ref<string>();
 const promptPreview = ref<{
   estimatedTokens: number;
   messages: Array<{ contentParts?: Array<{ text?: string }>; role: string }>;
   modelParameters?: Record<string, unknown>;
   sources?: Array<{ content: string; estimatedTokens: number; source: string }>;
-  truncated: boolean;
-  truncationReason?: string;
 }>();
-const previewVisible = ref(false);
 const runtimeEvents = ref<AiRunEvent[]>([]);
 const messageList = ref<HTMLElement>();
-const platformOptions = ref<
-  Array<{ code: string; label: string; value: number }>
->([]);
-const modelOptions = ref<Array<{ label: string; value: string }>>([]);
-const selectedPlatformId = ref<number>();
-const selectedModel = ref<string>();
 const mode = ref<RuntimeMode>('chat');
 const runtimeApps = ref<AiAppSummary[]>([]);
 const selectedAppId = ref<string>();
-const loadingPlatforms = ref(false);
-const loadingModels = ref(false);
-const catalogError = ref(false);
 const contextTab = ref<'context' | 'details' | 'trace'>('context');
 const sidebarVisible = ref(false);
 const mobileContextVisible = ref(false);
 const notice = useMessage();
 let disposed = false;
-let latestPlatformRequest = 0;
-let latestModelRequest = 0;
 let latestConversationRequest = 0;
 let currentSendMode: RuntimeMode | undefined;
 const {
@@ -124,61 +122,46 @@ const canSend = computed(
         !loadingModels.value),
 );
 
-async function loadModels(platformId: number, preferredModel?: string) {
-  const requestId = ++latestModelRequest;
-  loadingModels.value = true;
-  selectedModel.value = undefined;
-  modelOptions.value = [];
-  try {
-    const models = await getModelOptions(platformId);
-    if (disposed || requestId !== latestModelRequest) return;
-    modelOptions.value = (models ?? [])
-      .filter((item) => item.value)
-      .map((item) => ({
-        label: item.name || item.value || '',
-        value: item.value || '',
-      }));
-    selectedModel.value =
-      modelOptions.value.find((item) => item.value === preferredModel)?.value ??
-      modelOptions.value[0]?.value;
-  } catch {
-    if (disposed || requestId !== latestModelRequest) return;
-    catalogError.value = true;
-  } finally {
-    if (!disposed && requestId === latestModelRequest)
-      loadingModels.value = false;
-  }
+function isAbortError(error: unknown) {
+  return error instanceof DOMException && error.name === 'AbortError';
 }
 
-async function loadPlatforms() {
-  const requestId = ++latestPlatformRequest;
-  loadingPlatforms.value = true;
-  catalogError.value = false;
-  try {
-    const platforms = await getPlatformOptions();
-    if (disposed || requestId !== latestPlatformRequest) return;
-    platformOptions.value = (platforms ?? []).map((item) => ({
-      code: item.code,
-      label: item.name,
-      value: item.id,
-    }));
-    selectedPlatformId.value = platformOptions.value[0]?.value;
-    if (selectedPlatformId.value) {
-      await loadModels(selectedPlatformId.value);
-    }
-  } catch {
-    if (disposed || requestId !== latestPlatformRequest) return;
-    catalogError.value = true;
-  } finally {
-    if (!disposed && requestId === latestPlatformRequest)
-      loadingPlatforms.value = false;
+/** Quota (429) copy keeps the retry time and error code instead of a generic failure. */
+function generationErrorText(error: unknown): string {
+  const failure = error as {
+    errorCode?: string;
+    message?: string;
+    retryAfterSeconds?: number;
+    status?: number;
+  } | null;
+  if (failure && failure.status === 429) {
+    const retry =
+      failure.retryAfterSeconds === undefined
+        ? '请稍后再试'
+        : failure.retryAfterSeconds <= 0
+          ? '可立即重试'
+          : `约 ${failure.retryAfterSeconds} 秒后可重试`;
+    const code = failure.errorCode ? `（${failure.errorCode}）` : '';
+    return `配额已用完或请求过于频繁，${retry}${code}`;
   }
+  return (
+    (typeof failure?.message === 'string' && failure.message) ||
+    $t('ai-tutor.chatError')
+  );
 }
 
-async function onPlatformChange(platformId: number) {
-  latestPlatformRequest += 1;
-  catalogError.value = false;
-  await loadModels(platformId);
+/**
+ * Only a server-reported terminal failure (FAILED event / 429 admission)
+ * triggers a reload; local transport errors keep the local bubble and its
+ * retry button, since the server state is unknown in that case.
+ */
+function isServerTerminalFailure(error: unknown): boolean {
+  const failure = error as { errorCode?: string; status?: number } | null;
+  return (
+    !!failure &&
+    typeof failure === 'object' &&
+    (failure.status !== undefined || failure.errorCode !== undefined)
+  );
 }
 
 async function scrollToLatest() {
@@ -193,9 +176,7 @@ async function sendMessage(promptOverride?: string) {
   if (!prompt || sending.value || loading.value || switchingConversation.value)
     return;
 
-  const platform = platformOptions.value.find(
-    (item) => item.value === selectedPlatformId.value,
-  )?.code;
+  const platform = platformCodeOf(selectedPlatformId.value);
   const model = selectedModel.value;
   const sendMode = mode.value;
   const appId = selectedAppId.value;
@@ -218,31 +199,18 @@ async function sendMessage(promptOverride?: string) {
       if (disposed) return;
       conversationId = created.id;
       activeConversationId.value = conversationId;
-      conversations.value = [
-        {
-          id: created.id,
-          model,
-          platform,
-          sceneType: created.sceneType,
-          title: created.title,
-        },
-        ...conversations.value,
-      ];
+      prependConversation({
+        id: created.id,
+        model,
+        platform,
+        sceneType: created.sceneType,
+        title: created.title,
+      });
     }
-    const userMessage = reactive<ChatMessage>({
-      content: prompt,
-      id: `local-${++messageId.value}`,
-      persisted: false,
-      role: 'user',
-    });
-    const assistant = reactive<ChatMessage>({
-      content: '',
-      id: `local-${++messageId.value}`,
-      persisted: false,
-      role: 'assistant',
-      status: 'streaming',
-      appId: sendMode === 'agent' ? appId : undefined,
-    });
+    const userMessage = createLocalMessage('user', prompt);
+    const assistant = createLocalMessage('assistant');
+    assistant.status = 'streaming';
+    assistant.appId = sendMode === 'agent' ? appId : undefined;
     messages.value.push(userMessage, assistant);
     input.value = '';
     await scrollToLatest();
@@ -274,6 +242,13 @@ async function sendMessage(promptOverride?: string) {
           onReasoning: (delta) => {
             assistant.reasoning = `${assistant.reasoning ?? ''}${delta}`;
           },
+          onProgress: (progress) => {
+            assistant.progress = progress;
+          },
+          onUsage: (usage) => {
+            lastUsage.value = usage;
+            assistant.usage = usage;
+          },
           onRuntimeEvent: (event) => {
             runtimeEvents.value.push(event);
           },
@@ -288,11 +263,19 @@ async function sendMessage(promptOverride?: string) {
       if (!assistant.content) assistant.content = $t('ai-tutor.emptyResponse');
       assistant.status = undefined;
     } catch (error) {
-      assistant.content ||=
-        error instanceof DOMException && error.name === 'AbortError'
-          ? $t('ai-tutor.stopped')
-          : $t('ai-tutor.chatError');
+      const aborted = isAbortError(error);
+      const text = aborted
+        ? $t('ai-tutor.stopped')
+        : generationErrorText(error);
+      assistant.content ||= text;
       assistant.status = 'error';
+      if (!aborted) {
+        notice.error(text);
+        // A server-reported terminal failure leaves optimistic local rows
+        // behind; reload once so the list matches the persisted state.
+        if (isServerTerminalFailure(error) && conversationId)
+          await loadConversation(conversationId, true);
+      }
     } finally {
       await scrollToLatest();
     }
@@ -314,49 +297,37 @@ async function loadConversation(id: string, allowBusy = false) {
       getConversationMessages(id),
     ]);
     if (disposed || requestId !== latestConversationRequest) return;
-    activeConversationId.value = id;
+    // Reset first so a `general` conversation, or one without a saved
+    // platform, never inherits the previous conversation's mode, platform,
+    // model or app. `general` maps to chat.
+    mode.value = 'chat';
+    resetCatalog();
+    selectedAppId.value = undefined;
     const selected =
-      conversations.value.find((item) => item.id === id) ??
-      loadedBranches.find((item) => item.id === id);
+      findConversation(id) ?? loadedBranches.find((item) => item.id === id);
     if (
       selected?.sceneType === 'agent' ||
       selected?.sceneType === 'rag' ||
       selected?.sceneType === 'chat'
     )
       mode.value = selected.sceneType;
-    const selectedPlatform = platformOptions.value.find(
-      (item) => item.code === selected?.platform,
-    );
-    if (selectedPlatform) {
-      selectedPlatformId.value = selectedPlatform.value;
-      await loadModels(selectedPlatform.value, selected?.model);
-      if (disposed || requestId !== latestConversationRequest) return;
+    await applyConversationModel(selected?.platform, selected?.model);
+    if (!selectedPlatformId.value) {
+      // The conversation has no saved platform: fall back to the catalog
+      // default so the composer stays usable. This is the app default, not
+      // the previous conversation's platform/model, so opening a
+      // platform-less conversation still never inherits the last one.
+      await loadPlatforms();
     }
-    branches.value = loadedBranches;
-    messages.value = (remote ?? []).map((item) => ({
-      id: item.id,
-      persisted: true,
-      role: item.role.toLowerCase() as ChatMessage['role'],
-      content: (item.contentParts ?? [])
-        .map((part) => part.text ?? '')
-        .join(''),
-      appId:
-        typeof item.toolCall?.appId === 'string'
-          ? item.toolCall.appId
-          : undefined,
-      status:
-        item.toolCall?.status === 'FAILED' ||
-        item.toolCall?.status === 'CANCELLED'
-          ? 'error'
-          : undefined,
-    }));
-    const lastAgentApp = messages.value
-      .toReversed()
-      .find((item) => item.appId)?.appId;
+    if (disposed || requestId !== latestConversationRequest) return;
+    setActiveConversation(id, loadedBranches);
+    setMessagesFromRemote(remote);
+    const lastAgentApp = lastAgentAppId();
     if (lastAgentApp) selectedAppId.value = lastAgentApp;
     editingMessageId.value = undefined;
     editingText.value = '';
     runtimeEvents.value = [];
+    lastUsage.value = undefined;
     await scrollToLatest();
   } catch {
     if (!disposed && requestId === latestConversationRequest)
@@ -367,48 +338,18 @@ async function loadConversation(id: string, allowBusy = false) {
   }
 }
 
-function beginEdit(message: ChatMessage) {
-  if (!message.persisted) return;
-  editingMessageId.value = message.id;
-  editingText.value = message.content;
-}
-
 async function saveEdit() {
-  if (!editingMessageId.value || !editingText.value.trim()) return;
-  const message = messages.value.find(
-    (item) => item.id === editingMessageId.value && item.role === 'user',
-  );
-  const conversationId = activeConversationId.value;
-  if (!message?.persisted || !conversationId) return;
-  try {
-    await editMessage(message.id, editingText.value.trim());
-    if (disposed) return;
-    editingMessageId.value = undefined;
-    if (activeConversationId.value === conversationId)
-      await loadConversation(conversationId);
-  } catch {
-    notice.error($t('ai-tutor.chatError'));
-  }
+  const saved = await saveMessageEdit();
+  if (saved === false) notice.error($t('ai-tutor.chatError'));
 }
 
 function newConversation() {
   if (sending.value || loading.value) return;
   latestConversationRequest += 1;
   switchingConversation.value = false;
-  activeConversationId.value = undefined;
-  branches.value = [];
-  messages.value = [];
-  editingMessageId.value = undefined;
-  editingText.value = '';
+  resetSelection();
+  resetMessages();
   runtimeEvents.value = [];
-}
-
-async function loadConversationList() {
-  try {
-    conversations.value = (await listConversations()) ?? [];
-  } catch {
-    catalogError.value = true;
-  }
 }
 
 async function loadRuntimeApps() {
@@ -425,7 +366,10 @@ async function showPromptPreview() {
   if (!activeConversationId.value) return;
   try {
     promptPreview.value = await getPromptPreview(activeConversationId.value);
-    if (!disposed) previewVisible.value = true;
+    // The context panel is the single place that renders the preview; on
+    // mobile it is opened as the bottom sheet.
+    contextTab.value = 'context';
+    mobileContextVisible.value = true;
   } catch {
     notice.error($t('ai-tutor.chatError'));
   }
@@ -464,20 +408,11 @@ async function retryMessage(index: number) {
     }
     sending.value = true;
     currentSendMode = 'agent';
-    const repeated = reactive<ChatMessage>({
-      content: previous.content,
-      id: `local-${++messageId.value}`,
-      persisted: false,
-      role: 'user',
-    });
-    const assistant = reactive<ChatMessage>({
-      appId,
-      content: '',
-      id: `local-${++messageId.value}`,
-      persisted: false,
-      role: 'assistant',
-      status: 'streaming',
-    });
+    messages.value.splice(index, 1);
+    const repeated = createLocalMessage('user', previous.content);
+    const assistant = createLocalMessage('assistant');
+    assistant.appId = appId;
+    assistant.status = 'streaming';
     messages.value.push(repeated, assistant);
     try {
       await startGenerationStream(
@@ -485,9 +420,7 @@ async function retryMessage(index: number) {
           appId,
           conversationId,
           model: selectedModel.value,
-          platform: platformOptions.value.find(
-            (item) => item.value === selectedPlatformId.value,
-          )?.code,
+          platform: platformCodeOf(selectedPlatformId.value),
           prompt: previous.content,
           sceneType: 'agent',
           sourceMessageId: previous.id,
@@ -506,36 +439,54 @@ async function retryMessage(index: number) {
             assistant.id = id;
             assistant.persisted = true;
           },
+          onReasoning: (delta) => {
+            assistant.reasoning = `${assistant.reasoning ?? ''}${delta}`;
+          },
+          onProgress: (progress) => {
+            assistant.progress = progress;
+          },
+          onUsage: (usage) => {
+            lastUsage.value = usage;
+            assistant.usage = usage;
+          },
+          onRuntimeEvent: (event) => {
+            runtimeEvents.value.push(event);
+          },
           onRuntimeEvents: (events) => {
             runtimeEvents.value = events;
+          },
+          onRuntimeReset: () => {
+            runtimeEvents.value = [];
           },
         },
       );
       await loadConversation(conversationId, true);
-    } catch {
+    } catch (error) {
+      const aborted = isAbortError(error);
+      const text = aborted
+        ? $t('ai-tutor.stopped')
+        : generationErrorText(error);
       assistant.status = 'error';
-      assistant.content ||= $t('ai-tutor.chatError');
+      assistant.content ||= text;
+      if (!aborted) {
+        notice.error(text);
+        if (isServerTerminalFailure(error))
+          await loadConversation(conversationId, true);
+      }
     } finally {
       sending.value = false;
       currentSendMode = undefined;
     }
     return;
   }
-  const platform = platformOptions.value.find(
-    (item) => item.value === selectedPlatformId.value,
-  )?.code;
+  const platform = platformCodeOf(selectedPlatformId.value);
   const model = selectedModel.value;
   if (!platform || !model) return;
   sending.value = true;
   currentSendMode = 'chat';
   messages.value.splice(index, 1);
-  const assistant = reactive<ChatMessage>({
-    content: '',
-    id: `local-${++messageId.value}`,
-    persisted: false,
-    role: 'assistant',
-    status: 'streaming',
-  });
+  const assistant = createLocalMessage('assistant');
+  assistant.status = 'streaming';
   messages.value.push(assistant);
   try {
     await retryGenerationStream(
@@ -546,16 +497,42 @@ async function retryMessage(index: number) {
           assistant.content += chunk;
           void scrollToLatest();
         },
+        onAssistantMessageId: (id) => {
+          assistant.id = id;
+          assistant.persisted = true;
+        },
+        onReasoning: (delta) => {
+          assistant.reasoning = `${assistant.reasoning ?? ''}${delta}`;
+        },
+        onUsage: (usage) => {
+          lastUsage.value = usage;
+          assistant.usage = usage;
+        },
+        onRuntimeEvent: (event) => {
+          runtimeEvents.value.push(event);
+        },
+        onRuntimeEvents: (events) => {
+          runtimeEvents.value = events;
+        },
+        onRuntimeReset: () => {
+          runtimeEvents.value = [];
+        },
       },
     );
     assistant.status = undefined;
     await loadConversation(conversationId, true);
   } catch (error) {
+    const aborted = isAbortError(error);
+    const text = aborted
+      ? $t('ai-tutor.stopped')
+      : generationErrorText(error);
     assistant.status = 'error';
-    assistant.content ||=
-      error instanceof DOMException && error.name === 'AbortError'
-        ? $t('ai-tutor.stopped')
-        : $t('ai-tutor.chatError');
+    assistant.content ||= text;
+    if (!aborted) {
+      notice.error(text);
+      if (isServerTerminalFailure(error))
+        await loadConversation(conversationId, true);
+    }
   } finally {
     sending.value = false;
     currentSendMode = undefined;
@@ -577,9 +554,9 @@ function handlePageHide() {
 
 onBeforeUnmount(() => {
   disposed = true;
-  latestPlatformRequest += 1;
-  latestModelRequest += 1;
   latestConversationRequest += 1;
+  markCatalogDisposed();
+  markSelectionDisposed();
   window.removeEventListener('pagehide', handlePageHide);
   disposeGenerationStream();
 });
@@ -617,6 +594,15 @@ onMounted(async () => {
             }}</span>
           </NListItem>
         </NList>
+        <NButton
+          v-if="hasMoreConversations"
+          size="small"
+          block
+          :loading="loadingMoreConversations"
+          @click="loadMoreConversations"
+        >
+          加载更多
+        </NButton>
         <template v-if="branches.length">
           <div class="sidebar-subtitle">当前分支</div>
           <NList clickable>
@@ -727,6 +713,14 @@ onMounted(async () => {
               : 'RAG 模式保留知识引用与 MAGMA 关系路径，便于核验上下文。'
           }}
         </NAlert>
+        <NAlert
+          v-if="messageListTruncated"
+          class="mb-3"
+          type="info"
+          :bordered="false"
+        >
+          仅显示最近 1000 条消息
+        </NAlert>
         <div
           ref="messageList"
           class="message-list"
@@ -752,7 +746,7 @@ onMounted(async () => {
                 :class="{ 'message-error': msg.status === 'error' }"
               >
                 <span v-if="msg.status === 'streaming' && !msg.content">
-                  {{ $t('ai-tutor.thinking') }}
+                  {{ msg.progress ?? $t('ai-tutor.thinking') }}
                 </span>
                 <details
                   v-if="msg.role === 'assistant' && msg.reasoning"
@@ -929,15 +923,6 @@ onMounted(async () => {
               <p>{{ segment.content }}</p>
             </div>
           </div>
-          <NAlert
-            v-if="promptPreview?.truncated"
-            type="warning"
-            :bordered="false"
-          >
-            上下文已截断：{{
-              promptPreview.truncationReason || '达到模型上下文限制'
-            }}
-          </NAlert>
         </div>
         <div v-else-if="contextTab === 'trace'" class="context-content">
           <div class="context-title">运行轨迹</div>
@@ -976,42 +961,52 @@ onMounted(async () => {
           <div class="detail-item">
             <span>消息数</span><strong>{{ messages.length }}</strong>
           </div>
+          <template v-if="lastUsage">
+            <div class="detail-item">
+              <span>Prompt Token</span
+              ><strong>{{ lastUsage.promptTokens ?? '—' }}</strong>
+            </div>
+            <div class="detail-item">
+              <span>Completion Token</span
+              ><strong>{{ lastUsage.completionTokens ?? '—' }}</strong>
+            </div>
+            <div class="detail-item">
+              <span>总 Token</span
+              ><strong>{{ lastUsage.totalTokens ?? '—' }}</strong>
+            </div>
+            <div v-if="lastUsage.estimated" class="detail-item">
+              <span>用量估算</span><strong>估算值</strong>
+            </div>
+          </template>
         </div>
       </aside>
       <NDrawer v-model:show="sidebarVisible" placement="left" :width="300">
         <NDrawerContent title="会话与分支">
           <NButton block @click="newConversation">新建会话</NButton>
-          <NList v-if="conversations.length" clickable>
-            <NListItem
-              v-for="conversation in conversations"
-              :key="conversation.id"
-              @click="
-                loadConversation(conversation.id);
-                sidebarVisible = false;
-              "
+          <template v-if="conversations.length">
+            <NList clickable>
+              <NListItem
+                v-for="conversation in conversations"
+                :key="conversation.id"
+                @click="
+                  loadConversation(conversation.id);
+                  sidebarVisible = false;
+                "
+              >
+                {{ conversation.title || conversation.id }}
+              </NListItem>
+            </NList>
+            <NButton
+              v-if="hasMoreConversations"
+              size="small"
+              block
+              :loading="loadingMoreConversations"
+              @click="loadMoreConversations"
             >
-              {{ conversation.title || conversation.id }}
-            </NListItem>
-          </NList>
+              加载更多
+            </NButton>
+          </template>
           <NEmpty v-else size="small" description="暂无会话" />
-        </NDrawerContent>
-      </NDrawer>
-      <NDrawer v-model:show="previewVisible" placement="right" :width="360">
-        <NDrawerContent title="Prompt 预览">
-          <p>预计 Token：{{ promptPreview?.estimatedTokens ?? 0 }}</p>
-          <p v-if="promptPreview?.truncated">Prompt 已按模型上下文限制截断。</p>
-          <p v-if="promptPreview?.truncationReason">
-            {{ promptPreview.truncationReason }}
-          </p>
-          <div
-            v-for="(segment, index) in promptPreview?.sources ?? []"
-            :key="`${segment.source}-${index}`"
-            class="preview-segment"
-          >
-            <strong>{{ segment.source }}</strong>
-            <span>{{ segment.estimatedTokens }} tokens</span>
-            <pre>{{ segment.content }}</pre>
-          </div>
         </NDrawerContent>
       </NDrawer>
     </div>
@@ -1208,12 +1203,6 @@ onMounted(async () => {
 
 .composer :deep(.n-input) {
   flex: 1;
-}
-
-.workspace-actions {
-  display: flex;
-  justify-content: flex-end;
-  padding-top: 0.75rem;
 }
 
 .context-panel {

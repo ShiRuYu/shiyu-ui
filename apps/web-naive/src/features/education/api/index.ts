@@ -7,6 +7,7 @@ export {
   createExam as createAdminExam,
   deleteExam as deleteAdminExam,
   getExamById as getAdminExamById,
+  getExamBySubject,
   getExamList as getAdminExamList,
   publishExam,
   replaceExamComposition,

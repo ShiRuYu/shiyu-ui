@@ -13,6 +13,7 @@ import {
   createWrongQuestion,
   updateWrongQuestion,
 } from '#/features/education/api';
+import { getApiErrorMessage } from '#/features/education/model';
 import { $t } from '#/locales';
 
 import { useSchema } from '../data';
@@ -36,15 +37,24 @@ const [Modal, modalApi] = useVbenModal<EducationWrongQuestionApi.WrongQuestion>(
       if (valid) {
         modalApi.lock();
         const data = await formApi.getValues();
+        const command: Omit<EducationWrongQuestionApi.WrongQuestion, 'id'> =
+          {
+            correctTimes: data.correctTimes,
+            knowledgeId: data.knowledgeId,
+            questionId: data.questionId,
+            studentAnswer: data.studentAnswer,
+            studentId: data.studentId,
+          };
         try {
           await (formData.value?.id
-            ? updateWrongQuestion(formData.value.id, data)
-            : createWrongQuestion(data));
+            ? updateWrongQuestion(formData.value.id, command)
+            : createWrongQuestion(command));
           message.success($t('ui.actionMessage.operationSuccess'));
           modalApi.close();
           emit('success');
         } catch (error) {
           console.error(error);
+          message.error(getApiErrorMessage(error, '保存失败，请重试'));
         } finally {
           modalApi.lock(false);
         }

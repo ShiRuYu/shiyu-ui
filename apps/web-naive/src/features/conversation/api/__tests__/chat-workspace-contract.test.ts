@@ -115,7 +115,9 @@ describe('chat workspace stream contract', () => {
       );
       await vi.runAllTimersAsync();
       await assertion;
-      expect(fetchMock).toHaveBeenCalledTimes(30);
+      // One round advances the event id; the next five deliver nothing new
+      // and trip the idle-round cap instead of a fixed round count.
+      expect(fetchMock).toHaveBeenCalledTimes(6);
     } finally {
       vi.useRealTimers();
     }

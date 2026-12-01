@@ -10,21 +10,6 @@ import { getTextbookOptions } from '#/features/education/api';
 import { getUserOptions } from '#/features/iam';
 import { $t } from '#/locales';
 
-export function useGridFormSchema(): VbenFormSchema[] {
-  return [
-    {
-      component: 'Input',
-      fieldName: 'name',
-      label: $t('education.course.name'),
-    },
-    {
-      component: 'Input',
-      fieldName: 'subjectCode',
-      label: $t('education.course.subjectCode'),
-    },
-  ];
-}
-
 export function useSchema(): VbenFormSchema[] {
   return [
     {

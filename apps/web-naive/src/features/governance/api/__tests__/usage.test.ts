@@ -48,6 +48,59 @@ describe('governance usage facade', () => {
     );
   });
 
+  it('returns backend-shaped daily/weekly/monthly rows unchanged', async () => {
+    requestMock.get.mockResolvedValueOnce([
+      {
+        usage_date: '2026-11-27',
+        usage_type: 'LLM',
+        call_count: 3,
+        avg_latency_ms: 120,
+      },
+    ]);
+    await expect(getDailyUsageApi()).resolves.toEqual([
+      {
+        usage_date: '2026-11-27',
+        usage_type: 'LLM',
+        call_count: 3,
+        avg_latency_ms: 120,
+      },
+    ]);
+
+    requestMock.get.mockResolvedValueOnce([
+      {
+        usage_week: '2026-48',
+        usage_type: 'EMBEDDING',
+        call_count: 2,
+        avg_latency_ms: null,
+      },
+    ]);
+    await expect(getWeeklyUsageApi()).resolves.toEqual([
+      {
+        usage_week: '2026-48',
+        usage_type: 'EMBEDDING',
+        call_count: 2,
+        avg_latency_ms: null,
+      },
+    ]);
+
+    requestMock.get.mockResolvedValueOnce([
+      {
+        usage_month: '2026-11',
+        usage_type: 'LLM',
+        call_count: 9,
+        avg_latency_ms: 95,
+      },
+    ]);
+    await expect(getMonthlyUsageApi()).resolves.toEqual([
+      {
+        usage_month: '2026-11',
+        usage_type: 'LLM',
+        call_count: 9,
+        avg_latency_ms: 95,
+      },
+    ]);
+  });
+
   it('formats missing model prices as unknown and known prices as amounts', () => {
     expect(formatUsageCost(null, 2)).toBe('未知（2 次未计价）');
     expect(formatUsageCost(undefined)).toBe('未知');

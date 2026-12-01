@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { PromptSummary } from '#/features/conversation';
 
-import { onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 
 import {
   NAlert,
@@ -20,6 +20,7 @@ import {
   createPrompt,
   listPrompts,
   previewPrompt,
+  publishPrompt,
 } from '#/features/conversation';
 import { PlatformWorkspaceShell } from '#/shared';
 
@@ -27,6 +28,7 @@ const notice = useMessage();
 const prompts = ref<PromptSummary[]>([]);
 const loading = ref(false);
 const saving = ref(false);
+const publishingId = ref('');
 const loadError = ref('');
 const title = ref('');
 const template = ref('');
@@ -35,6 +37,17 @@ const previewing = ref(false);
 let disposed = false;
 let latestLoadRequest = 0;
 let latestPreviewRequest = 0;
+
+/** Variable names used in the template, e.g. `question` in `{{question}}`. */
+const VARIABLE_PATTERN = /\{\{\s*([A-Za-z0-9_.-]+)\s*\}\}/g;
+const templateVariables = computed(() => {
+  const names: string[] = [];
+  for (const match of template.value.matchAll(VARIABLE_PATTERN)) {
+    if (match[1] && !names.includes(match[1])) names.push(match[1]);
+  }
+  return names;
+});
+const variableValues = ref<Record<string, string>>({});
 
 async function load() {
   const requestId = ++latestLoadRequest;
@@ -60,11 +73,12 @@ async function save() {
     await createPrompt({
       name: title.value.trim(),
       template: template.value,
-      variables: [],
+      variables: templateVariables.value,
     });
     if (disposed) return;
     title.value = '';
     template.value = '';
+    variableValues.value = {};
     await load();
     if (!disposed) notice.success('Prompt 草稿已保存');
   } catch {
@@ -73,14 +87,31 @@ async function save() {
     if (!disposed) saving.value = false;
   }
 }
+async function publish(item: PromptSummary) {
+  if (publishingId.value) return;
+  publishingId.value = item.id;
+  try {
+    await publishPrompt(item.id);
+    if (disposed) return;
+    await load();
+    if (!disposed) notice.success('Prompt 已发布');
+  } catch {
+    if (!disposed) notice.error('Prompt 发布失败，请稍后重试');
+  } finally {
+    if (!disposed) publishingId.value = '';
+  }
+}
 async function previewTemplate() {
   if (!template.value.trim()) return;
   const requestId = ++latestPreviewRequest;
   previewing.value = true;
   try {
+    const variables: Record<string, unknown> = {};
+    for (const name of templateVariables.value)
+      variables[name] = variableValues.value[name] ?? '';
     const result = await previewPrompt({
       template: template.value,
-      variables: {},
+      variables,
     });
     if (disposed || requestId !== latestPreviewRequest) return;
     preview.value = result.content;
@@ -121,6 +152,14 @@ onUnmounted(() => {
             :autosize="{ minRows: 8, maxRows: 18 }"
             placeholder="输入结构化 Prompt 模板，例如：{{question}}"
           />
+          <template v-if="templateVariables.length">
+            <NInput
+              v-for="name in templateVariables"
+              :key="name"
+              v-model:value="variableValues[name]"
+              :placeholder="`变量 ${name} 的取值（预览时替换）`"
+            />
+          </template>
           <NSpace>
             <NButton type="primary" :loading="saving" @click="save">
               保存草稿
@@ -142,8 +181,18 @@ onUnmounted(() => {
         <NList v-else :loading="loading" bordered>
           <NListItem v-for="item in prompts" :key="item.id">
             <NSpace justify="space-between" align="center" style="width: 100%">
-              <span>{{ item.name }}</span
-              ><NTag size="small">{{ item.status || 'DRAFT' }}</NTag>
+              <span>{{ item.name }}</span>
+              <NSpace align="center">
+                <NTag size="small">{{ item.status || 'DRAFT' }}</NTag>
+                <NButton
+                  v-if="item.status !== 'PUBLISHED'"
+                  size="small"
+                  :loading="publishingId === item.id"
+                  @click="publish(item)"
+                >
+                  发布
+                </NButton>
+              </NSpace>
             </NSpace>
           </NListItem>
         </NList>

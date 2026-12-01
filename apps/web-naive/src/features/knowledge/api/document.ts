@@ -1,5 +1,7 @@
 import type { KnowledgeDocument } from './enterprise';
 
+import { useAccessStore } from '@vben/stores';
+
 import { requestClient } from '#/shared/api/request';
 
 export interface KnowledgeDocumentSummary {
@@ -11,16 +13,24 @@ export interface KnowledgeDocumentSummary {
   title: string;
 }
 
+/**
+ * 与后端 `VersionView` 对齐：后端从不返回 `content` 字段（旧类型里的
+ * `content?` 已删）；`modelProfile` / `publishedAt` 是后端有的前端缺失字段。
+ */
 export interface DocumentVersion {
-  checksum: string;
-  content?: string;
+  checksum?: string;
+  documentId?: number;
+  fileSize?: number;
   id: number;
-  lifecycleStatus: string;
-  mimeType: string;
-  objectKey: string;
-  parseStatus: string;
-  title: string;
-  versionNo: number;
+  lifecycleStatus?: string;
+  mimeType?: string;
+  modelProfile?: string;
+  objectKey?: string;
+  parseStatus?: string;
+  publishedAt?: string;
+  spaceId?: number;
+  title?: string;
+  versionNo?: number;
 }
 
 export interface KnowledgeDocumentRelation {
@@ -88,42 +98,25 @@ export function getDocumentVersions(id: number) {
     `/api/knowledge/documents/${id}/versions`,
   );
 }
-export function previewDocument(id: number) {
-  return requestClient.get<Blob>(`/api/knowledge/documents/${id}/preview`, {
-    responseReturn: 'body',
-    responseType: 'blob',
+/**
+ * 文档预览。直接走 `fetch` + 手动取 token，不依赖全局响应拦截器：
+ * 后端预览返回 `ResponseEntity<byte[]>` 原始字节流，不在
+ * `Result{code, data}` 信封内，之前靠 `responseReturn: 'body'` 绕过拆包，
+ * 是否被全局 `defaultResponseInterceptor` 放行未经核实。
+ * 需真机联调一次确认。
+ */
+export async function previewDocument(id: number): Promise<Blob> {
+  const token = useAccessStore().accessToken;
+  const response = await fetch(`/api/knowledge/documents/${id}/preview`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
+  if (!response.ok) {
+    throw new Error(`文档预览失败：${response.status}`);
+  }
+  return response.blob();
 }
 export function rollbackDocument(id: number, versionId: number) {
   return requestClient.post<KnowledgeDocument>(
     `/api/knowledge/documents/${id}/versions/${versionId}/rollback`,
-  );
-}
-export function rejectDocument(id: number, comment?: string) {
-  return requestClient.post<KnowledgeDocument>(
-    `/api/knowledge/documents/${id}/reject`,
-    undefined,
-    { params: { comment } },
-  );
-}
-export function submitDocument(id: number, comment?: string) {
-  return requestClient.post<KnowledgeDocument>(
-    `/api/knowledge/documents/${id}/submit`,
-    undefined,
-    { params: { comment } },
-  );
-}
-export function approveDocument(id: number, comment?: string) {
-  return requestClient.post<KnowledgeDocument>(
-    `/api/knowledge/documents/${id}/approve`,
-    undefined,
-    { params: { comment } },
-  );
-}
-export function publishDocument(id: number, comment?: string) {
-  return requestClient.post<KnowledgeDocument>(
-    `/api/knowledge/documents/${id}/publish`,
-    undefined,
-    { params: { comment } },
   );
 }

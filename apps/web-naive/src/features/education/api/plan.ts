@@ -2,7 +2,6 @@ import { requestClient } from '#/shared/api/request';
 
 export namespace EducationPlanApi {
   export interface StudyPlan {
-    [key: string]: any;
     id: number;
     studentId: number;
     name: string;
@@ -25,24 +24,9 @@ export namespace EducationPlanApi {
   }
 }
 
-async function getPlanById(id: number) {
-  return requestClient.get<EducationPlanApi.StudyPlan>(
-    `/api/education/study-plan/${id}`,
-  );
-}
-
 async function getPlansByStudent(studentId: number) {
   return requestClient.get<EducationPlanApi.StudyPlan[]>(
     '/api/education/study-plan/student',
-    {
-      params: { studentId },
-    },
-  );
-}
-
-async function getActivePlans(studentId: number) {
-  return requestClient.get<EducationPlanApi.StudyPlan[]>(
-    '/api/education/study-plan/active',
     {
       params: { studentId },
     },
@@ -76,8 +60,6 @@ async function deletePlan(id: number) {
 export {
   createPlan,
   deletePlan,
-  getActivePlans,
-  getPlanById,
   getPlansByStudent,
   getTodayTasks,
   updatePlan,

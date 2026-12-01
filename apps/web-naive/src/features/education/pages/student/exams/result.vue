@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import { Page } from '@vben/common-ui';
@@ -14,6 +14,7 @@ const router = useRouter();
 const route = useRoute();
 const result = ref<EducationExamApi.Result | null>(null);
 const loading = ref(false);
+const isExpired = computed(() => result.value?.status === 'EXPIRED');
 
 onMounted(async () => {
   const attemptId = Number(route.params.id);
@@ -35,8 +36,8 @@ onMounted(async () => {
     <NSpin :show="loading">
       <NCard v-if="result">
         <NResult
-          status="success"
-          title="交卷成功"
+          :status="isExpired ? 'warning' : 'success'"
+          :title="isExpired ? '已到期自动收卷' : '交卷成功'"
           :description="`得分 ${result.score} / ${result.totalScore}`"
         >
           <template #footer>

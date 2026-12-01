@@ -10,6 +10,7 @@ import { NButton } from 'naive-ui';
 import { useVbenForm } from '#/adapter/form';
 import { message } from '#/adapter/naive';
 import { createCourse, updateCourse } from '#/features/education/api';
+import { getApiErrorMessage } from '#/features/education/model';
 import { $t } from '#/locales';
 
 import { useSchema } from '../data';
@@ -32,15 +33,29 @@ const [Modal, modalApi] = useVbenModal<EducationCourseApi.Course>({
     if (valid) {
       modalApi.lock();
       const data = await formApi.getValues();
+      // The form has no status field; the key stays undefined and is
+      // dropped on the wire, exactly as the old whole-FormValues submit.
+      const command: Omit<EducationCourseApi.Course, 'id'> = {
+        coverUrl: data.coverUrl,
+        description: data.description,
+        grade: data.grade,
+        name: data.name,
+        status: data.status,
+        subjectCode: data.subjectCode,
+        teacherId: data.teacherId,
+        textbookId: data.textbookId,
+        totalHours: data.totalHours,
+      };
       try {
         await (formData.value?.id
-          ? updateCourse(formData.value.id, data)
-          : createCourse(data));
+          ? updateCourse(formData.value.id, command)
+          : createCourse(command));
         message.success($t('ui.actionMessage.operationSuccess'));
         modalApi.close();
         emit('success');
       } catch (error) {
         console.error(error);
+        message.error(getApiErrorMessage(error, '保存失败，请重试'));
       } finally {
         modalApi.lock(false);
       }

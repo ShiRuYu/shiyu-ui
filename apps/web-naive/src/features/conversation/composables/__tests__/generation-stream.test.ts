@@ -2,9 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const conversationApi = vi.hoisted(() => ({
   cancelGeneration: vi.fn(),
+  cancelGenerationOnUnload: vi.fn(),
   chatStream: vi.fn(),
   retryGeneration: vi.fn(),
   streamGeneration: vi.fn(),
+  toGenerationError: vi.fn((error: unknown) => error as Error),
 }));
 const runtimeApi = vi.hoisted(() => ({
   cancelRuntimeRun: vi.fn(),
@@ -21,6 +23,9 @@ import { useGenerationStream } from '#/features/conversation/composables/generat
 describe('useGenerationStream', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    conversationApi.toGenerationError.mockImplementation(
+      (error: unknown) => error as Error,
+    );
     runtimeApi.streamGenerationRuntimeEvents.mockResolvedValue(undefined);
     runtimeApi.getRuntimeRunEvents.mockResolvedValue([]);
   });
@@ -171,6 +176,32 @@ describe('useGenerationStream', () => {
     expect(runtimeApi.cancelRuntimeRun).not.toHaveBeenCalled();
   });
 
+  it('cancels an active chat run when the tab closes', async () => {
+    conversationApi.chatStream.mockImplementation(
+      (_request, _onChunk, options) => {
+        options.onRunId?.('closing-chat-run');
+        return new Promise((_resolve, reject) => {
+          options.signal?.addEventListener('abort', () =>
+            reject(new DOMException('Aborted', 'AbortError')),
+          );
+        });
+      },
+    );
+    conversationApi.cancelGenerationOnUnload.mockResolvedValue(undefined);
+    const stream = useGenerationStream();
+    const pending = stream.start({ prompt: 'close me' }, 'chat');
+    await Promise.resolve();
+
+    stream.dispose(true);
+    stream.dispose();
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    expect(
+      conversationApi.cancelGenerationOnUnload,
+    ).toHaveBeenCalledExactlyOnceWith('closing-chat-run');
+    expect(conversationApi.cancelGeneration).not.toHaveBeenCalled();
+    expect(runtimeApi.cancelRuntimeRunOnUnload).not.toHaveBeenCalled();
+  });
+
   it('retries a message and keeps runtime tracing failures observational', async () => {
     conversationApi.chatStream.mockResolvedValue('generation-chat');
     runtimeApi.streamGenerationRuntimeEvents.mockRejectedValue(
@@ -208,6 +239,7 @@ describe('useGenerationStream', () => {
       'retry-1',
       expect.any(Function),
       expect.any(AbortSignal),
+      expect.any(Function),
     );
     expect(chunks).toEqual(['retried']);
     expect(runIds).toEqual(['retry-1']);

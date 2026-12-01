@@ -11,7 +11,6 @@ import { $t } from '#/locales';
 
 export function useGridFormSchema(): VbenFormSchema[] {
   return [
-    { component: 'Input', fieldName: 'name', label: $t('education.exam.name') },
     {
       component: 'Input',
       fieldName: 'subjectCode',

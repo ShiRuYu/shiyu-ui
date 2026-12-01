@@ -10,6 +10,7 @@ import { NButton } from 'naive-ui';
 import { useVbenForm } from '#/adapter/form';
 import { message } from '#/adapter/naive';
 import { createStudent, updateStudent } from '#/features/education/api';
+import { getApiErrorMessage } from '#/features/education/model';
 import { $t } from '#/locales';
 
 import { useSchema } from '../data';
@@ -44,6 +45,7 @@ const [Modal, modalApi] = useVbenModal<EducationStudentApi.Student>({
         emit('success');
       } catch (error) {
         console.error(error);
+        message.error(getApiErrorMessage(error, '保存失败，请重试'));
       } finally {
         modalApi.lock(false);
       }

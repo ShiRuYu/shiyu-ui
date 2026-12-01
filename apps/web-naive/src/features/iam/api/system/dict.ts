@@ -1,10 +1,7 @@
-import type { Recordable } from '@vben/types';
-
 import { requestClient } from '#/shared/api/request';
 
 export namespace DictApi {
   export interface DictItem {
-    [key: string]: any;
     cssClass?: string;
     delFlag?: number;
     dictLabel: string;
@@ -15,7 +12,14 @@ export namespace DictApi {
     isDefault?: string;
     listClass?: string;
     remark?: string;
-    status: number;
+    /** 状态与后端 DictVO/DictRequest 一致：字符串 '1' 启用 / '0' 停用 */
+    status: string;
+  }
+
+  /** 字典列表查询参数：后端 DictPageRequest 除分页外无任何过滤字段 */
+  export interface DictPageParams {
+    page?: number;
+    pageSize?: number;
   }
 
   export interface PageResult<T> {
@@ -26,13 +30,16 @@ export namespace DictApi {
 
 /**
  * 分页获取字典列表
+ * 直接发后端真实参数名 pageNum/pageSize，不依赖拦截器改写。
  */
-async function getDictPage(params?: Recordable<any>) {
-  const { page = 1, pageSize = 10, ...rest } = params || {};
+async function getDictPage(params: DictApi.DictPageParams = {}) {
   return requestClient.get<DictApi.PageResult<DictApi.DictItem>>(
     '/api/iam/dicts',
     {
-      params: { pageNum: page, pageSize, ...rest },
+      params: {
+        pageNum: params.page ?? 1,
+        pageSize: params.pageSize ?? 10,
+      },
     },
   );
 }
@@ -78,7 +85,6 @@ export {
   batchDeleteDict,
   createDict,
   deleteDict,
-  // getDictById,
   getDictByType,
   getDictPage,
   updateDict,

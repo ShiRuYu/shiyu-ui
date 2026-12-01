@@ -32,8 +32,8 @@ describe('agent graph editor mapping', () => {
       startNode: 'start',
       endNode: 'finish',
       nodes: {
-        start: { nodeName: 'Start', nodeType: 'INPUT' },
-        finish: { nodeName: 'Finish', nodeType: 'OUTPUT' },
+        start: { nodeName: 'Start', nodeType: 'LLM_CALL' },
+        finish: { nodeName: 'Finish', nodeType: 'OUTPUT_FORMAT' },
       },
       edges: { start: ['finish'] },
       conditionalEdges: {
@@ -70,7 +70,7 @@ describe('agent graph editor mapping', () => {
         {
           id: 'start',
           nodeName: 'Start',
-          nodeType: 'INPUT',
+          nodeType: 'LLM_CALL',
           enabled: true,
           description: '',
           config: {},
@@ -78,7 +78,7 @@ describe('agent graph editor mapping', () => {
         {
           id: 'finish',
           nodeName: 'Finish',
-          nodeType: 'OUTPUT',
+          nodeType: 'OUTPUT_FORMAT',
           enabled: true,
           description: '',
           config: {},

@@ -62,6 +62,7 @@ function onDelete(row: SystemMenuApi.SystemMenu) {
     })
     .catch(() => {
       hideLoading.destroy();
+      // 请求失败由全局错误拦截器统一弹错，不在这里重复弹两遍。
     });
 }
 

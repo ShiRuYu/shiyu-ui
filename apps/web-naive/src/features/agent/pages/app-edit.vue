@@ -17,13 +17,16 @@ import {
 } from 'naive-ui';
 
 import { message } from '#/adapter/naive';
-import { getAdminAgentListAll } from '#/features/agent';
+import { getAdminAgentListAll, getAdminAgentPage } from '#/features/agent';
 import {
   createRuntimeApp,
   createRuntimeAppVersion,
+  getGraphConfig,
+  getVersionList,
   listRuntimeApps,
   listRuntimeAppVersions,
   publishRuntimeAppVersion,
+  validateGraphConfig,
 } from '#/features/agent';
 
 const configPlaceholder = '{"executionType":"AGENT","agentId":"..."}';
@@ -34,7 +37,13 @@ const saving = ref(false);
 const loadError = ref('');
 const appId = ref(typeof route.query.id === 'string' ? route.query.id : '');
 const versions = ref<
-  Array<{ configJson?: string; id: string; status: string; version: string }>
+  Array<{
+    configJson?: string;
+    createTime?: string;
+    id: string;
+    status: string;
+    version: string;
+  }>
 >([]);
 const agentOptions = ref<Array<{ label: string; value: string }>>([]);
 let disposed = false;
@@ -81,7 +90,7 @@ async function loadApp(targetId = appId.value) {
     const loadedVersions = (await listRuntimeAppVersions(targetId)) ?? [];
     if (disposed || requestId !== latestLoadRequest) return;
     versions.value = loadedVersions;
-    const latest = loadedVersions[0];
+    const latest = pickLatestVersion(loadedVersions);
     if (latest?.version) form.version = nextVersion(latest.version);
     if (latest?.configJson) {
       form.configJson = latest.configJson;
@@ -118,6 +127,7 @@ async function loadAgents() {
   } catch {
     // Agent binding remains editable through the JSON config if the registry
     // is unavailable.
+    message.warning('Agent 列表加载失败，可在配置 JSON 中手动绑定 Agent');
   }
 }
 
@@ -127,18 +137,85 @@ function nextVersion(value: string) {
   return `${match[1]}.${match[2]}.${Number(match[3]) + 1}`;
 }
 
-function buildConfig(config: Record<string, unknown>) {
+function parseSemver(value: string): null | number[] {
+  const match = value.match(/^v?(\d+)\.(\d+)\.(\d+)$/);
+  return match ? match.slice(1).map(Number) : null;
+}
+
+/** Latest version by semantic version, then createdAt — never `list[0]`. */
+function pickLatestVersion(
+  list: Array<{
+    configJson?: string;
+    createTime?: string;
+    id: string;
+    status: string;
+    version: string;
+  }>,
+) {
+  return [...list].sort((a, b) => {
+    const semA = parseSemver(a.version);
+    const semB = parseSemver(b.version);
+    if (semA && semB) {
+      for (let index = 0; index < 3; index += 1) {
+        // parseSemver always yields 3 groups, but indexed access is
+        // `number | undefined` under noUncheckedIndexedAccess.
+        const partA = semA[index] ?? 0;
+        const partB = semB[index] ?? 0;
+        if (partA !== partB) return partB - partA;
+      }
+    }
+    return (b.createTime ?? '').localeCompare(a.createTime ?? '');
+  })[0];
+}
+
+/**
+ * Validate the bound Agent's graph through the backend before publishing.
+ * Fail-closed: any lookup/validation failure blocks the publish instead of
+ * stamping a PASS the server would trust. Returns the published (or
+ * current) version the check ran against.
+ */
+async function validateAgentGraph(agentId: string): Promise<void> {
+  const versions = (await getVersionList(agentId)) ?? [];
+  let target = versions.find((v) => v.status === 1 /* PUBLISHED */);
+  if (!target) {
+    const page = await getAdminAgentPage({ page: 1, pageSize: 100 });
+    const agent = (page?.items ?? []).find((a) => a.agentId === agentId);
+    target = versions.find((v) => v.versionNumber === agent?.currentVersion);
+  }
+  if (!target) {
+    throw new Error('未找到该 Agent 的已发布版本，无法校验图配置');
+  }
+  const detail = await getGraphConfig(agentId, target.id);
+  if (!detail?.graphConfig) {
+    throw new Error('该 Agent 版本没有图配置，无法发布');
+  }
+  const result = await validateGraphConfig(
+    agentId,
+    target.id,
+    detail.graphConfig as never,
+  );
+  if (!result?.valid) {
+    throw new Error(
+      `Agent 图校验未通过：${(result?.errors ?? []).join('；') || '未知原因'}`,
+    );
+  }
+}
+
+function buildConfig(config: Record<string, unknown>, graphValidated = false) {
   config.executionType = config.executionType ?? 'AGENT';
   if (form.agentId) {
     config.agentId = form.agentId;
-    const validation =
-      config.validation && typeof config.validation === 'object'
-        ? (config.validation as Record<string, unknown>)
-        : {};
-    // The selected Agent comes from the active Agent registry. Keep the
-    // runtime's publish contract explicit so the server can fail closed.
-    validation.graph = validation.graph ?? 'PASS';
-    config.validation = validation;
+    // `validation.graph` is only ever set to PASS here, after
+    // `validateAgentGraph` really passed. Never inject a PASS for an
+    // unvalidated graph: the backend trusts this field at publish time.
+    if (graphValidated) {
+      const validation =
+        config.validation && typeof config.validation === 'object'
+          ? (config.validation as Record<string, unknown>)
+          : {};
+      validation.graph = 'PASS';
+      config.validation = validation;
+    }
   }
   return JSON.stringify(config, null, 2);
 }
@@ -150,13 +227,27 @@ async function submit(publish = false) {
     return;
   }
   let configJson: string;
+  let graphValidated = false;
   try {
     const config: unknown = JSON.parse(form.configJson);
     if (!config || typeof config !== 'object' || Array.isArray(config)) {
       message.error('配置 JSON 必须是对象');
       return;
     }
-    configJson = buildConfig(config as Record<string, unknown>);
+    if (publish && form.agentId) {
+      try {
+        await validateAgentGraph(form.agentId);
+        graphValidated = true;
+      } catch (error) {
+        message.error(
+          error instanceof Error
+            ? error.message
+            : 'Agent 图校验失败，无法发布',
+        );
+        return;
+      }
+    }
+    configJson = buildConfig(config as Record<string, unknown>, graphValidated);
   } catch {
     message.error('配置 JSON 格式不正确');
     return;

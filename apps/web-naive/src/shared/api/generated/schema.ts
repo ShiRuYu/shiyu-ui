@@ -3607,6 +3607,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/iam/auth/send-verification-code': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Send Verification Code */
+    post: operations['sendVerificationCode'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/iam/auth/switch-tenant': {
     parameters: {
       query?: never;
@@ -10254,6 +10271,20 @@ export interface components {
       name?: string;
       /** Format: int32 */
       orderNo?: number;
+    };
+    /** @description 发送邮箱 / 短信验证码请求 */
+    SendVerificationCodeRequest: {
+      /** @description 用户输入的图形验证码 */
+      captchaCode: string;
+      /** @description 图形验证码Key（从 /captcha 接口获取） */
+      captchaKey: string;
+      /**
+       * @description 验证码渠道：EMAIL 或 SMS
+       * @enum {string}
+       */
+      channel: 'EMAIL' | 'SMS';
+      /** @description 收件人（邮箱地址或手机号） */
+      recipient: string;
     };
     ServerSentEventAiRunEvent: unknown;
     ServerSentEventMapStringObject: unknown;
@@ -17555,6 +17586,30 @@ export interface operations {
         };
         content: {
           '*/*': components['schemas']['ResultLoginResponseVO'];
+        };
+      };
+    };
+  };
+  sendVerificationCode: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SendVerificationCodeRequest'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          '*/*': components['schemas']['ResultBoolean'];
         };
       };
     };

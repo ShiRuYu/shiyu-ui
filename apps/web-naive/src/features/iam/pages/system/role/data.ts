@@ -7,10 +7,16 @@ import type { SystemRoleApi } from '#/features/iam/api';
 import { useAccessStore } from '@vben/stores';
 
 import { z } from '#/adapter/form';
+import {
+  useStatusColumn,
+  useStatusOptions,
+} from '#/features/iam/composables/use-status-options';
 import { $t } from '#/locales';
 
 /**
  * 获取查询表单的字段配置
+ * 只保留后端 RolePageRequest 支持的 name：status 后端会静默忽略，
+ * 搜了等于没搜（P1-3，已核实后端 RolePageRequest 除分页外只有 name）。
  */
 export function useGridFormSchema(): VbenFormSchema[] {
   return [
@@ -19,21 +25,6 @@ export function useGridFormSchema(): VbenFormSchema[] {
       fieldName: 'name',
       label: $t('system.role.roleName'),
     },
-    {
-      component: 'RadioGroup',
-      componentProps: {
-        buttonStyle: 'solid',
-        options: [
-          { label: $t('common.all'), value: '' },
-          { label: $t('common.normal'), value: '1' },
-          { label: $t('common.disabled'), value: '0' },
-        ],
-        optionType: 'button',
-      },
-      defaultValue: '',
-      fieldName: 'status',
-      label: $t('system.role.status'),
-    },
   ];
 }
 
@@ -41,6 +32,7 @@ export function useGridFormSchema(): VbenFormSchema[] {
  * 获取编辑表单的字段配置
  */
 export function useSchema(): VbenFormSchema[] {
+  const { radioOptions } = useStatusOptions();
   return [
     {
       component: 'Input',
@@ -62,10 +54,7 @@ export function useSchema(): VbenFormSchema[] {
       component: 'RadioGroup',
       componentProps: {
         buttonStyle: 'solid',
-        options: [
-          { label: $t('common.normal'), value: '1' },
-          { label: $t('common.disabled'), value: '0' },
-        ],
+        options: radioOptions,
         optionType: 'button',
       },
       defaultValue: '1',
@@ -114,18 +103,11 @@ export function useColumns(
       title: $t('system.role.roleName'),
       width: 150,
     },
-    {
-      cellRender: {
-        name: 'CellTag',
-        options: [
-          { color: 'success', label: $t('common.normal'), value: '1' },
-          { color: 'error', label: $t('common.disabled'), value: '0' },
-        ],
-      },
-      field: 'status',
-      title: $t('system.role.status'),
-      width: 100,
-    },
+    // RoleVO.status 是 Integer（数字），CellTag 严格相等匹配必须用数字选项。
+    useStatusColumn<SystemRoleApi.SystemRole>(
+      $t('system.role.status'),
+      'number',
+    ),
     {
       field: 'createTime',
       title: $t('system.role.createTime'),

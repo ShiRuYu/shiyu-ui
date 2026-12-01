@@ -45,6 +45,12 @@ export namespace ChatApi {
     contentParts?: Array<{ text?: string; type: string }>;
     toolCall?: Record<string, unknown>;
   }
+  export interface GenerationUsage {
+    promptTokens?: number;
+    completionTokens?: number;
+    totalTokens?: number;
+    estimated?: boolean;
+  }
   export interface PromptPreview {
     messages: ConversationMessage[];
     sources?: Array<{
@@ -53,8 +59,6 @@ export namespace ChatApi {
       source: string;
     }>;
     estimatedTokens: number;
-    truncated: boolean;
-    truncationReason?: string;
     modelParameters?: Record<string, unknown>;
     promptHash?: string;
   }
@@ -67,6 +71,176 @@ export namespace ChatApi {
   }
 }
 
+/**
+ * A generation failure that keeps the server's status, error code and
+ * Retry-After value instead of collapsing everything into a plain message.
+ * The backend reports quota admission denials as HTTP 429 whose reason is the
+ * error code (e.g. `QUOTA_EXCEEDED`); it does not currently send a
+ * `Retry-After` header, but one is honoured when present.
+ */
+export class GenerationError extends Error {
+  readonly errorCode?: string;
+  readonly retryAfterSeconds?: number;
+  readonly status?: number;
+
+  constructor(
+    message: string,
+    options: {
+      errorCode?: string;
+      retryAfterSeconds?: number;
+      status?: number;
+    } = {},
+  ) {
+    super(message);
+    this.name = 'GenerationError';
+    this.errorCode = options.errorCode;
+    this.retryAfterSeconds = options.retryAfterSeconds;
+    this.status = options.status;
+  }
+
+  get quotaExceeded() {
+    return this.status === 429;
+  }
+}
+
+function parseRetryAfter(value: string | null | undefined): number | undefined {
+  if (!value) return undefined;
+  const seconds = Number.parseInt(value, 10);
+  if (Number.isFinite(seconds) && seconds >= 0) return seconds;
+  const until = Date.parse(value);
+  if (Number.isFinite(until)) {
+    return Math.max(0, Math.ceil((until - Date.now()) / 1000));
+  }
+  return undefined;
+}
+
+/** Normalises a request-client (axios-style) failure into a GenerationError. */
+export function toGenerationError(error: unknown): GenerationError {
+  if (error instanceof GenerationError) return error;
+  if (error instanceof DOMException) {
+    return new GenerationError(error.message || 'Generation aborted');
+  }
+  const response = (
+    error as {
+      response?: {
+        data?: Record<string, unknown>;
+        headers?: Record<string, string>;
+        status?: number;
+      };
+    } | null
+  )?.response;
+  if (!response) {
+    return new GenerationError(
+      error instanceof Error ? error.message : 'Generation failed',
+    );
+  }
+  const data = response.data ?? {};
+  const message =
+    (typeof data.message === 'string' && data.message) ||
+    (typeof data.error === 'string' && data.error) ||
+    (error instanceof Error ? error.message : '') ||
+    `Request failed: ${response.status ?? 'unknown'}`;
+  const errorCode =
+    (typeof data.code === 'string' && data.code) ||
+    (typeof data.errorCode === 'string' && data.errorCode) ||
+    (response.status === 429 && typeof data.message === 'string'
+      ? data.message
+      : undefined);
+  return new GenerationError(message, {
+    errorCode,
+    retryAfterSeconds: parseRetryAfter(response.headers?.['retry-after']),
+    status: response.status,
+  });
+}
+
+/** User-facing copy for a generation failure; 429 gets quota copy + retry time. */
+export function formatGenerationError(error: unknown): string {
+  const failure = toGenerationError(error);
+  if (failure.quotaExceeded) {
+    const retry =
+      failure.retryAfterSeconds === undefined
+        ? '请稍后再试'
+        : failure.retryAfterSeconds <= 0
+          ? '可立即重试'
+          : `约 ${failure.retryAfterSeconds} 秒后可重试`;
+    const code = failure.errorCode ? `（${failure.errorCode}）` : '';
+    return `配额已用完或请求过于频繁，${retry}${code}`;
+  }
+  return failure.message || 'Generation failed';
+}
+
+/** Throws a GenerationError carrying the status/body of a failed SSE response. */
+async function assertStreamResponseOk(response: Response): Promise<void> {
+  if (response.ok) return;
+  let message = `Stream error: ${response.status}`;
+  let errorCode: string | undefined;
+  try {
+    const text = await response.text();
+    if (text) {
+      try {
+        const body = JSON.parse(text) as Record<string, unknown>;
+        if (typeof body.message === 'string' && body.message)
+          message = body.message;
+        else if (typeof body.error === 'string' && body.error)
+          message = body.error;
+        if (typeof body.code === 'string') errorCode = body.code;
+        else if (typeof body.errorCode === 'string')
+          errorCode = body.errorCode;
+      } catch {
+        message = text.slice(0, 200) || message;
+      }
+    }
+  } catch {
+    // Keep the status-only message when the error body is unreadable.
+  }
+  throw new GenerationError(message, {
+    errorCode,
+    retryAfterSeconds: parseRetryAfter(
+      response.headers.get('retry-after'),
+    ),
+    status: response.status,
+  });
+}
+
+function parseUsagePayload(
+  payload: string,
+): ChatApi.GenerationUsage | undefined {
+  try {
+    const parsed = JSON.parse(payload) as Record<string, unknown>;
+    const usage: ChatApi.GenerationUsage = {
+      promptTokens:
+        typeof parsed.promptTokens === 'number'
+          ? parsed.promptTokens
+          : undefined,
+      completionTokens:
+        typeof parsed.completionTokens === 'number'
+          ? parsed.completionTokens
+          : undefined,
+      totalTokens:
+        typeof parsed.totalTokens === 'number'
+          ? parsed.totalTokens
+          : undefined,
+      estimated:
+        typeof parsed.estimated === 'boolean' ? parsed.estimated : undefined,
+    };
+    if (
+      usage.promptTokens === undefined &&
+      usage.completionTokens === undefined &&
+      usage.totalTokens === undefined
+    ) {
+      return undefined;
+    }
+    usage.totalTokens ??=
+      usage.promptTokens !== undefined &&
+      usage.completionTokens !== undefined
+        ? usage.promptTokens + usage.completionTokens
+        : undefined;
+    return usage;
+  } catch {
+    return undefined;
+  }
+}
+
 async function getModelOptions(platformId?: number) {
   return requestClient.get<ChatApi.OptionItem[]>(
     '/api/model/model-configurations/options',
@@ -74,10 +248,10 @@ async function getModelOptions(platformId?: number) {
   );
 }
 
-async function listConversations() {
+async function listConversations(offset = 0, limit = 50) {
   return requestClient.get<ChatApi.Conversation[]>(
     '/api/conversation/conversations',
-    { params: { limit: 50, offset: 0 } },
+    { params: { limit, offset } },
   );
 }
 
@@ -111,8 +285,22 @@ async function cancelGeneration(id: string) {
   return requestClient.post(`/api/conversation/generations/${id}/cancel`);
 }
 
+/** Lets the chat cancellation request finish while the page is closing. */
+export function cancelGenerationOnUnload(id: string) {
+  const token = useAccessStore().accessToken;
+  const baseURL = requestClient.getBaseUrl() ?? '';
+  return fetch(
+    `${baseURL}/api/conversation/generations/${encodeURIComponent(id)}/cancel`,
+    {
+      method: 'POST',
+      headers: { Authorization: token ? `Bearer ${token}` : '' },
+      keepalive: true,
+    },
+  );
+}
+
 async function editMessage(messageId: string, content: string) {
-  return requestClient.post(
+  return requestClient.post<ChatApi.ConversationMessage>(
     `/api/conversation/messages/${messageId}/edits`,
     { content },
     { headers: { 'Idempotency-Key': crypto.randomUUID() } },
@@ -128,7 +316,7 @@ async function retryGeneration(
     headers: { 'Idempotency-Key': crypto.randomUUID() },
     ...(options.signal ? { signal: options.signal } : {}),
   };
-  return requestClient.post<{ id: string }>(
+  return requestClient.post<{ assistantMessageId?: string; id: string }>(
     `/api/conversation/messages/${messageId}/generations`,
     data,
     requestOptions,
@@ -148,12 +336,45 @@ async function setActiveLeaf(conversationId: string, messageId: string) {
   );
 }
 
-async function chat(data: ChatApi.ChatRequest) {
+async function chat(
+  data: ChatApi.ChatRequest,
+  options: {
+    onAssistantMessageId?: (messageId: string) => void;
+    onEvent?: (
+      event: ChatApi.ChatResponse & { payload?: string; type?: string },
+    ) => void;
+    onInputMessageId?: (messageId: string) => void;
+    onRunId?: (runId: string) => void;
+  } = {},
+) {
   let content = '';
-  await chatStream(data, (chunk) => {
-    content += chunk;
-  });
-  return { content, success: true } satisfies ChatApi.ChatResponse;
+  let reasoningContent = '';
+  try {
+    await chatStream(data, (chunk) => {
+      content += chunk;
+    }, {
+      onAssistantMessageId: options.onAssistantMessageId,
+      onEvent: (event) => {
+        if (event.reasoningContent)
+          reasoningContent += event.reasoningContent;
+        options.onEvent?.(event);
+      },
+      onInputMessageId: options.onInputMessageId,
+      onRunId: options.onRunId,
+    });
+  } catch (error) {
+    return {
+      content,
+      errorMessage: toGenerationError(error).message,
+      reasoningContent: reasoningContent || undefined,
+      success: false,
+    } satisfies ChatApi.ChatResponse;
+  }
+  return {
+    content,
+    reasoningContent: reasoningContent || undefined,
+    success: true,
+  } satisfies ChatApi.ChatResponse;
 }
 
 async function chatStream(
@@ -162,14 +383,25 @@ async function chatStream(
   options: {
     onAssistantMessageId?: (messageId: string) => void;
     onEvent?: (
-      event: ChatApi.ChatResponse & { payload?: string; type?: string },
+      event: ChatApi.ChatResponse & {
+        payload?: string;
+        type?: string;
+        usage?: ChatApi.GenerationUsage;
+      },
     ) => void;
     onInputMessageId?: (messageId: string) => void;
+    onProgress?: (message: string) => void;
     onRunId?: (runId: string) => void;
     signal?: AbortSignal;
   } = {},
 ): Promise<string> {
   if (data.appId && data.sceneType === 'agent') {
+    // Agent executions never emit DELTA frames (no node produces
+    // StreamingOutput), so there is nothing to render incrementally: report
+    // progress while waiting and deliver the whole answer on COMPLETED.
+    const startedAt = Date.now();
+    const elapsedSeconds = () =>
+      Math.max(0, Math.round((Date.now() - startedAt) / 1000));
     const conversationId =
       data.conversationId ??
       (
@@ -199,17 +431,20 @@ async function chatStream(
         signal: options.signal,
       },
     );
+    await assertStreamResponseOk(response);
     let runId = '';
     let terminal = '';
-    let streamedContent = '';
+    let failureMessage = '';
     await consumeEventStream(
       response,
       (frame) => {
         const event = JSON.parse(frame.data) as {
           assistantMessageId?: string;
           content?: string;
+          error?: string;
           executionId?: string;
           inputMessageId?: string;
+          message?: string;
           output?: unknown;
           runtimeRunId?: string;
           status?: string;
@@ -219,11 +454,17 @@ async function chatStream(
           if (runId) options.onRunId?.(runId);
           if (event.inputMessageId)
             options.onInputMessageId?.(event.inputMessageId);
+          options.onProgress?.('Agent 已开始执行，正在等待结果…');
+        } else if (event.status === 'HEARTBEAT') {
+          options.onProgress?.(
+            `Agent 执行中，已等待 ${elapsedSeconds()} 秒…`,
+          );
         } else if (event.status === 'DELTA') {
-          if (typeof event.content === 'string' && event.content) {
-            streamedContent += event.content;
-            onMessage(event.content);
-          }
+          // Incremental agent output is not produced by the backend; never
+          // render it token by token, only note that work is in progress.
+          options.onProgress?.(
+            `Agent 执行中，已等待 ${elapsedSeconds()} 秒…`,
+          );
         } else if (event.status === 'COMPLETED') {
           terminal = 'COMPLETED';
           if (event.assistantMessageId)
@@ -237,13 +478,10 @@ async function chatStream(
                   typeof event.output.content === 'string'
                 ? event.output.content
                 : JSON.stringify(event.output ?? '');
-          if (output && !streamedContent) onMessage(output);
-          else if (output.startsWith(streamedContent)) {
-            const remainder = output.slice(streamedContent.length);
-            if (remainder) onMessage(remainder);
-          }
+          if (output) onMessage(output);
         } else if (event.status === 'FAILED' || event.status === 'CANCELLED') {
           terminal = event.status;
+          failureMessage = event.error ?? event.message ?? '';
         } else if (event.status === 'PAUSED') {
           terminal = 'PAUSED';
           if (event.assistantMessageId)
@@ -258,7 +496,10 @@ async function chatStream(
     }
     if (terminal === 'PAUSED') return runId;
     if (terminal !== 'COMPLETED') {
-      throw new Error(`Agent 执行失败：${terminal || 'UNKNOWN'}`);
+      throw new GenerationError(
+        `Agent 执行失败：${failureMessage || terminal || 'UNKNOWN'}`,
+        { errorCode: failureMessage || undefined },
+      );
     }
     return runId;
   }
@@ -277,6 +518,7 @@ async function chatStream(
         },
       );
   const run = await requestClient.post<{
+    assistantMessageId?: string;
     id: string;
     inputMessageId?: string;
   }>(
@@ -285,7 +527,6 @@ async function chatStream(
       content: data.prompt,
       platform: data.platform,
       model: data.model,
-      appId: data.appId,
     },
     {
       headers: { 'Idempotency-Key': crypto.randomUUID() },
@@ -293,6 +534,8 @@ async function chatStream(
     },
   );
   if (run.inputMessageId) options.onInputMessageId?.(run.inputMessageId);
+  if (run.assistantMessageId)
+    options.onAssistantMessageId?.(run.assistantMessageId);
   options.onRunId?.(run.id);
   await streamGeneration(run.id, onMessage, options.signal, options.onEvent);
   return run.id;
@@ -303,12 +546,27 @@ async function streamGeneration(
   onMessage: (text: string) => void,
   signal?: AbortSignal,
   onEvent?: (
-    event: ChatApi.ChatResponse & { payload?: string; type?: string },
+    event: ChatApi.ChatResponse & {
+      payload?: string;
+      type?: string;
+      usage?: ChatApi.GenerationUsage;
+    },
   ) => void,
 ): Promise<void> {
+  // Reconnect budget is wall-clock time, not a round count: the runtime
+  // branch waits up to 30s per round, while the non-runtime branch returns
+  // its persisted events immediately and would otherwise burn through a
+  // round-based budget in seconds. Rounds that deliver no new event
+  // (lastEventId does not advance) end the wait early instead of spinning.
+  const STREAM_DEADLINE_MS = 15 * 60 * 1000;
+  const MAX_IDLE_ROUNDS = 5;
+  const startedAt = Date.now();
   let lastEventId = '-1';
   let terminal = false;
-  for (let attempt = 0; attempt < 30 && !terminal; attempt++) {
+  let idleRounds = 0;
+  while (!terminal) {
+    if (Date.now() - startedAt >= STREAM_DEADLINE_MS || idleRounds >= MAX_IDLE_ROUNDS)
+      throw new Error('Generation stream ended before a terminal event');
     const accessStore = useAccessStore();
     const token = accessStore.accessToken;
     const baseURL = requestClient.getBaseUrl() ?? '';
@@ -325,6 +583,8 @@ async function streamGeneration(
         signal,
       },
     );
+    await assertStreamResponseOk(response);
+    const lastEventIdBefore = lastEventId;
     await consumeEventStream(
       response,
       ({ data: eventData, id }) => {
@@ -345,21 +605,26 @@ async function streamGeneration(
             payload.type === 'REASONING_DELTA' ? payload.payload : undefined,
           success: payload.type !== 'FAILED' && payload.type !== 'CANCELLED',
           type: payload.type,
+          usage:
+            payload.type === 'USAGE'
+              ? parseUsagePayload(payload.payload)
+              : undefined,
         });
         if (payload.type === 'DELTA' && payload.payload)
           onMessage(payload.payload);
         if (payload.type === 'COMPLETED') terminal = true;
         if (payload.type === 'FAILED')
-          throw new Error(payload.payload || 'Generation failed');
+          throw new GenerationError(payload.payload || 'Generation failed', {
+            errorCode: payload.payload || undefined,
+          });
         if (payload.type === 'CANCELLED')
           throw new DOMException('Generation cancelled', 'AbortError');
       },
       signal,
     );
+    idleRounds = lastEventId !== lastEventIdBefore ? 0 : idleRounds + 1;
     if (!terminal) await waitForReconnect(signal, 250);
   }
-  if (!terminal)
-    throw new Error('Generation stream ended before a terminal event');
 }
 
 function waitForReconnect(signal: AbortSignal | undefined, delay: number) {

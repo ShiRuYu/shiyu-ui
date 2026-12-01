@@ -33,7 +33,7 @@ const [Form, formApi] = useVbenForm({
 
 function resetForm() {
   formApi.reset();
-  formApi.setValues(formData.value || {});
+  formApi.setValues({ ...(formData.value || {}) });
 }
 
 const [Modal, modalApi] = useVbenModal<ModelApi.ModelItem>({
@@ -42,19 +42,25 @@ const [Modal, modalApi] = useVbenModal<ModelApi.ModelItem>({
     if (valid) {
       modalApi.lock();
       const data = await formApi.getValues();
+      const submitData: Omit<ModelApi.ModelItem, 'id'> = {
+        description: data.description,
+        displayName: data.displayName,
+        isDefault: data.isDefault,
+        modelConfig: data.modelConfig,
+        modelName: data.modelName,
+        platformId: data.platformId,
+        sort: data.sort,
+        status: data.status,
+      };
       try {
-        const submitData = { ...data };
-        if (submitData.status !== undefined) {
-          submitData.status = String(submitData.status);
-        }
         await (formData.value?.id
           ? updateModel(formData.value.id, submitData)
           : createModel(submitData));
         message.success($t('ui.actionMessage.operationSuccess'));
         modalApi.close();
         emit('success');
-      } catch (error) {
-        console.error(error);
+      } catch {
+        message.error($t('ui.actionMessage.operationFailed'));
       } finally {
         modalApi.lock(false);
       }
@@ -67,7 +73,7 @@ const [Modal, modalApi] = useVbenModal<ModelApi.ModelItem>({
       formData.value = data?.id ? data : undefined;
       await nextTick();
       if (data?.id) {
-        formApi.setValues(data);
+        formApi.setValues({ ...data });
       } else {
         const options = await getPlatformOptions();
         if (options?.[0]) {

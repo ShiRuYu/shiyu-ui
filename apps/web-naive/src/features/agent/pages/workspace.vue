@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import type { AiAppSummary, AiAppVersionSummary } from '#/features/agent/api';
+import type {
+  AiAppSummary,
+  AiAppVersionSummary,
+  ToolApproval,
+} from '#/features/agent/api';
 
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -18,7 +22,12 @@ import {
   useMessage,
 } from 'naive-ui';
 
-import { listRuntimeApps, listRuntimeAppVersions } from '#/features/agent/api';
+import {
+  getApprovalRemainingMs,
+  listRunApprovals,
+  listRuntimeApps,
+  listRuntimeAppVersions,
+} from '#/features/agent/api';
 import { chatStream } from '#/features/conversation';
 import { PlatformWorkspaceShell } from '#/shared';
 
@@ -34,6 +43,18 @@ const output = ref('');
 const running = ref(false);
 const loadError = ref(false);
 const versionError = ref(false);
+const runId = ref('');
+const approvals = ref<ToolApproval[]>([]);
+const approvalsError = ref(false);
+const nowMs = ref(Date.now());
+let countdownTimer: ReturnType<typeof setInterval> | undefined;
+/** Streamed output is buffered and flushed at most every 120ms, capped. */
+const MAX_OUTPUT_CHARS = 100_000;
+const OUTPUT_FLUSH_MS = 120;
+let outputChunks: string[] = [];
+let outputChars = 0;
+const outputTruncated = ref(false);
+let outputFlushTimer: ReturnType<typeof setTimeout> | undefined;
 let disposed = false;
 let latestAppRequest = 0;
 let latestVersionRequest = 0;
@@ -88,6 +109,48 @@ async function loadVersions(appId: string) {
   }
 }
 
+function flushOutput() {
+  outputFlushTimer = undefined;
+  output.value = outputChunks.join('');
+}
+
+function pushOutput(chunk: string) {
+  if (!chunk) return;
+  const room = MAX_OUTPUT_CHARS - outputChars;
+  if (room <= 0) {
+    outputTruncated.value = true;
+    return;
+  }
+  const kept = chunk.slice(0, room);
+  outputChunks.push(kept);
+  outputChars += kept.length;
+  if (chunk.length > room) outputTruncated.value = true;
+  if (outputFlushTimer === undefined) {
+    outputFlushTimer = setTimeout(flushOutput, OUTPUT_FLUSH_MS);
+  }
+}
+
+function formatRemaining(ms: number): string {
+  if (Number.isNaN(ms)) return '—';
+  if (ms <= 0) return '已过期';
+  const seconds = Math.ceil(ms / 1000);
+  return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+function approvalRemaining(approval: ToolApproval): number {
+  return getApprovalRemainingMs(approval, nowMs.value);
+}
+
+async function loadApprovals() {
+  if (!runId.value) return;
+  try {
+    approvalsError.value = false;
+    approvals.value = (await listRunApprovals(runId.value)) ?? [];
+  } catch {
+    approvalsError.value = true;
+  }
+}
+
 async function execute() {
   if (!selectedAppId.value || !prompt.value.trim() || running.value) return;
   const version = versions.value.find(
@@ -99,8 +162,14 @@ async function execute() {
   }
   running.value = true;
   output.value = '';
+  outputChunks = [];
+  outputChars = 0;
+  outputTruncated.value = false;
+  runId.value = '';
+  approvals.value = [];
+  approvalsError.value = false;
   try {
-    await chatStream(
+    const id = await chatStream(
       {
         prompt: prompt.value.trim(),
         appId: selectedAppId.value,
@@ -108,10 +177,14 @@ async function execute() {
         sceneType: 'agent',
       },
       (chunk) => {
-        output.value += chunk;
+        pushOutput(chunk);
       },
     );
+    runId.value = id ?? '';
+    flushOutput();
+    await loadApprovals();
   } catch {
+    flushOutput();
     notice.error('Agent 执行失败，请查看运行轨迹');
   } finally {
     running.value = false;
@@ -140,12 +213,17 @@ watch(
 
 onMounted(() => {
   void loadApps();
+  countdownTimer = setInterval(() => {
+    nowMs.value = Date.now();
+  }, 1000);
 });
 
 onUnmounted(() => {
   disposed = true;
   latestAppRequest += 1;
   latestVersionRequest += 1;
+  if (countdownTimer !== undefined) clearInterval(countdownTimer);
+  if (outputFlushTimer !== undefined) clearTimeout(outputFlushTimer);
 });
 </script>
 <template>
@@ -165,8 +243,7 @@ onUnmounted(() => {
         value: running ? '执行中' : '就绪',
         tone: running ? 'warning' : 'success',
       },
-      { label: '已发布版本', value: String(versions.length) },
-      { label: 'Runtime', value: 'H2' },
+      { label: '已发布版本', value: String(publishedVersions.length) },
     ]"
   >
     <NSpace vertical size="large" class="agent-form">
@@ -241,6 +318,36 @@ onUnmounted(() => {
       </NButton>
       <NCard v-if="output" size="small" title="执行输出">
         <pre class="output">{{ output }}</pre>
+        <div v-if="outputTruncated" class="mt-2 text-xs text-amber-600">
+          内容过长，已截断显示（仅保留前 {{ MAX_OUTPUT_CHARS }} 字）
+        </div>
+      </NCard>
+      <NCard v-if="runId" size="small" title="运行信息">
+        <div class="text-sm">运行 ID：{{ runId }}</div>
+        <div v-if="approvalsError" class="mt-2 text-xs text-red-500">
+          审批状态加载失败
+          <NButton text type="primary" size="tiny" @click="loadApprovals">
+            重试
+          </NButton>
+        </div>
+        <NList v-else-if="approvals.length" class="mt-2">
+          <NListItem v-for="approval in approvals" :key="approval.id">
+            <span>
+              {{ approval.toolName }} ·
+              <NTag :bordered="false" size="small">
+                {{ approval.status }}
+              </NTag>
+              <span v-if="approval.expiresAt" class="ml-2 text-xs">
+                {{
+                  approvalRemaining(approval) <= 0
+                    ? '已过期'
+                    : `审批剩余 ${formatRemaining(approvalRemaining(approval))}`
+                }}
+              </span>
+            </span>
+          </NListItem>
+        </NList>
+        <div v-else class="mt-2 text-xs text-gray-500">本次运行无待审批工具</div>
       </NCard>
       <NEmpty v-else description="选择 App 和版本后输入任务开始执行" />
     </NSpace>

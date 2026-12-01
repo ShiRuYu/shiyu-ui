@@ -1,11 +1,8 @@
+import type { PageResult } from '../model';
+
 import { requestClient } from '#/shared/api/request';
 
 export namespace EducationStudentApi {
-  export interface PageResult<T> {
-    items: T[];
-    total: number;
-  }
-
   export interface Student {
     id: number;
     userId?: number;
@@ -31,16 +28,11 @@ export namespace EducationStudentApi {
 }
 
 async function getStudentList(pageNum = 1, pageSize = 10) {
-  return requestClient.get<
-    EducationStudentApi.PageResult<EducationStudentApi.Student>
-  >('/api/education/students', {
-    params: { pageNum, pageSize },
-  });
-}
-
-async function getStudentById(id: number) {
-  return requestClient.get<EducationStudentApi.Student>(
-    `/api/education/students/${id}`,
+  return requestClient.get<PageResult<EducationStudentApi.Student>>(
+    '/api/education/students',
+    {
+      params: { pageNum, pageSize },
+    },
   );
 }
 
@@ -81,7 +73,6 @@ export {
   createStudent,
   deleteStudent,
   getCurrentStudent,
-  getStudentById,
   getStudentList,
   getStudentOptions,
   updateStudent,

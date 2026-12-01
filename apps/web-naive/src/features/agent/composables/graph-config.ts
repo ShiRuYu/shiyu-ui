@@ -114,7 +114,12 @@ export function buildGraphConfig(
         nodeMappings: {},
       });
       if (edge.isDefault) conditional.defaultTarget = edge.target;
-      else if (edge.conditionMapping)
+      // Keep an explicitly empty mapping instead of dropping it: the backend
+      // requires "mapping or default" for conditional edges, and silently
+      // dropping '' only moves the failure to save/validate time with no
+      // detail. The editor validates non-default edges up front
+      // (confirmCondEdge), so '' should never reach here from the UI.
+      else if (edge.conditionMapping !== undefined)
         conditional.nodeMappings[edge.conditionMapping] = edge.target;
     } else {
       (edges[edge.source] ??= []).push(edge.target);

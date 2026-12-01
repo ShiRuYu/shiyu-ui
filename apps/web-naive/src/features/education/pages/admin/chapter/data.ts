@@ -9,11 +9,6 @@ import { $t } from '#/locales';
 export function useGridFormSchema() {
   return [
     {
-      component: 'Input',
-      fieldName: 'name',
-      label: $t('education.chapter.name'),
-    },
-    {
       component: 'ApiSelect',
       componentProps: {
         allowClear: true,
@@ -21,6 +16,7 @@ export function useGridFormSchema() {
         class: 'w-full',
         labelField: 'name',
         valueField: 'id',
+        placeholder: '请先选择教材',
       },
       fieldName: 'textbookId',
       label: $t('education.chapter.textbookId'),
@@ -106,7 +102,6 @@ export function useColumns(
       title: $t('education.chapter.chapterOrder'),
       width: 100,
     },
-    { field: 'knowledgeCount', title: 'Knowledge', width: 100 },
     {
       align: 'right',
       cellRender: {

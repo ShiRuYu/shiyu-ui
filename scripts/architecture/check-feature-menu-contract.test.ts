@@ -44,8 +44,20 @@ function fixture(
     const directory =
       'shiyu-ai/modules/domains/iam/shiyu-iam-implementation/src/main/resources/db/baseline/h2/seed/iam/';
     write(`${directory}02_auth.sql`, '-- auth seed');
-    if (backend === 'complete')
+    if (backend === 'complete') {
       write(`${directory}05_navigation.sql`, "VALUES ('feature:agent.list');");
+      // The script also reads the two education navigation seeds; the
+      // fixture must provide them too. They carry no `feature:` marker so
+      // the `1 feature entries` assertion is unchanged.
+      write(
+        'shiyu-ai/modules/business/education/shiyu-education-implementation/src/main/resources/db/baseline/h2/seed/education/02_navigation.sql',
+        '-- education navigation seed',
+      );
+      write(
+        'shiyu-ai/modules/applications/shiyu-platform-composition/src/main/resources/db/baseline/postgresql/education-seed.sql',
+        '-- education navigation seed',
+      );
+    }
   }
   const env = { ...process.env };
   delete env.SHIYU_BACKEND_ROOT;

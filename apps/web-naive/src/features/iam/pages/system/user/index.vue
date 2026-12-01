@@ -5,6 +5,8 @@ import type {
 } from '#/adapter/vxe-table';
 import type { SystemUserApi } from '#/features/iam/api';
 
+import { ref } from 'vue';
+
 import { Page, useVbenModal } from '@vben/common-ui';
 import { Plus } from '@vben/icons';
 
@@ -18,7 +20,36 @@ import { $t } from '#/locales';
 
 import { useColumns, useGridFormSchema } from './data';
 import Form from './modules/form.vue';
+import OneTimePasswordDialog from './modules/one-time-password-dialog.vue';
 import TenantAssignment from './modules/tenant-assignment.vue';
+
+/** 一次性密码弹窗的状态（P0-5 重置密码 / P0-6 新建用户） */
+const passwordDialogVisible = ref(false);
+const generatedPassword = ref('');
+const generatedPasswordTitle = ref('一次性密码');
+const generatedPasswordUsername = ref('');
+
+function showOneTimePassword(
+  password: string,
+  username: string,
+  title: string,
+) {
+  generatedPassword.value = password;
+  generatedPasswordUsername.value = username;
+  generatedPasswordTitle.value = title;
+  passwordDialogVisible.value = true;
+}
+
+/**
+ * 新建/编辑表单成功后的回调：带回一次性密码时（新建且密码留空）
+ * 弹窗展示一次，关闭后无法再次查看。
+ */
+function onFormSuccess(plainPassword?: null | string, username?: string) {
+  refreshGrid();
+  if (plainPassword) {
+    showOneTimePassword(plainPassword, username ?? '', '新建用户一次性密码');
+  }
+}
 
 const [FormModal, formModalApi] = useVbenModal({
   connectedComponent: Form,
@@ -65,12 +96,22 @@ function onResetPassword(row: SystemUserApi.SystemUser) {
         duration: 0,
       });
       try {
-        await resetUserPassword(row.id, '');
-        message.success($t('ui.actionMessage.operationSuccess'));
+        const result = await resetUserPassword(row.id, '');
         hideLoading.destroy();
-      } catch (error) {
+        const password =
+          typeof result === 'string' ? result : result?.password;
+        if (password) {
+          showOneTimePassword(password, row.username, '重置密码一次性密码');
+        } else {
+          // 后端约定返回 {password}；未收到时说明后端契约尚未生效，
+          // 密码已重置但管理员拿不到明文，不要假装成功展示。
+          message.warning(
+            '密码已重置，但未收到一次性密码（后端暂未返回），请手动为用户设置新密码',
+          );
+        }
+      } catch {
         hideLoading.destroy();
-        console.error(error);
+        // 请求失败由全局错误拦截器统一弹错，不在这里重复弹两遍。
       }
     },
   });
@@ -153,8 +194,14 @@ function refreshGrid() {
 </script>
 <template>
   <Page auto-content-height>
-    <FormModal @success="refreshGrid" />
+    <FormModal @success="onFormSuccess" />
     <TenantModal @success="refreshGrid" />
+    <OneTimePasswordDialog
+      v-model:visible="passwordDialogVisible"
+      :password="generatedPassword"
+      :title="generatedPasswordTitle"
+      :username="generatedPasswordUsername"
+    />
     <Grid :table-title="$t('system.user.list')">
       <template #toolbar-tools>
         <NButton

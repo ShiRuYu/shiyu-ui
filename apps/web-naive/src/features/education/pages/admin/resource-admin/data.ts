@@ -8,21 +8,6 @@ import { z } from '#/adapter/form';
 import { getSubjectOptions } from '#/features/education/api';
 import { $t } from '#/locales';
 
-export function useGridFormSchema(): VbenFormSchema[] {
-  return [
-    {
-      component: 'Input',
-      fieldName: 'name',
-      label: $t('education.resource.name'),
-    },
-    {
-      component: 'Input',
-      fieldName: 'type',
-      label: $t('education.resource.type'),
-    },
-  ];
-}
-
 export function useSchema(): VbenFormSchema[] {
   return [
     {

@@ -14,7 +14,7 @@ export interface KnowledgeRelation {
     name: string;
   };
   targetId: number;
-  weight: number;
+  weight?: number;
 }
 
 export function getKnowledgeRelations(pointId: number) {

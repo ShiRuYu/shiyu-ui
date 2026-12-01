@@ -114,6 +114,7 @@ export function useSchema(): VbenFormSchema[] {
       },
       fieldName: 'agentId',
       label: '所属 Agent',
+      rules: z.string().min(1, '所属 Agent 不能为空'),
     },
     {
       component: 'ApiSelect',
@@ -138,10 +139,17 @@ export function useSchema(): VbenFormSchema[] {
       label: '目标节点',
     },
     {
-      component: 'Switch',
-      defaultValue: true,
-      fieldName: 'enabled',
-      label: '启用',
+      component: 'Select',
+      componentProps: {
+        options: [
+          { label: '启用', value: 1 },
+          { label: '停用', value: 0 },
+        ],
+        placeholder: '选择状态',
+      },
+      defaultValue: 1,
+      fieldName: 'status',
+      label: '状态',
     },
   ];
 }
@@ -161,9 +169,6 @@ export function useColumns(
       formatter: ({ cellValue }: any) =>
         categoryLabelMap[cellValue] || cellValue,
     },
-    { field: 'priority', title: '优先级', width: 80 },
-    { field: 'confidenceThreshold', title: '置信度阈值', width: 120 },
-    { field: 'targetNode', title: '目标节点', width: 130 },
     {
       field: 'description',
       title: '描述',
@@ -171,16 +176,17 @@ export function useColumns(
       showOverflow: 'tooltip',
     },
     {
-      cellRender: {
-        name: 'CellTag',
-        options: [
-          { color: 'success', label: '启用', value: true },
-          { color: 'error', label: '停用', value: false },
-        ],
-      },
-      field: 'enabled',
-      title: '启用',
+      // 后端 IntentDefVO 的 status 是 String（"1"/"0"），不要按布尔
+      // enabled 做 CellTag 严格匹配；按字符串映射展示。
+      field: 'status',
+      title: '状态',
       width: 80,
+      formatter: ({ cellValue }: any) =>
+        cellValue === 1 || cellValue === '1'
+          ? '启用'
+          : cellValue === 0 || cellValue === '0'
+            ? '停用'
+            : (cellValue ?? ''),
     },
     { field: 'createTime', title: '创建时间', width: 160 },
     {

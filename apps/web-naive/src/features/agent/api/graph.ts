@@ -187,20 +187,22 @@ async function getCanvasConfig(agentId: string, versionId: number) {
   });
 }
 
-/** 更新画布配置 */
+/** 更新画布配置：传对象由请求层序列化，不要再发原始 JSON 字符串体。 */
 async function updateCanvasConfig(
   agentId: string,
   versionId: number,
-  canvasConfig: string,
+  canvasConfig:
+    | Record<string, unknown>
+    | string
+    | { positions: Record<string, { x: number; y: number }> },
 ) {
-  return requestClient.post(
-    '/api/agent/versions/graph/canvas-update',
-    canvasConfig,
-    {
-      headers: { 'Content-Type': 'application/json' },
-      params: { agentId, versionId },
-    },
-  );
+  const body =
+    typeof canvasConfig === 'string'
+      ? (JSON.parse(canvasConfig) as Record<string, unknown>)
+      : canvasConfig;
+  return requestClient.post('/api/agent/versions/graph/canvas-update', body, {
+    params: { agentId, versionId },
+  });
 }
 
 export {

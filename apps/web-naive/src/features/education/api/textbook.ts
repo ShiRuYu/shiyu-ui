@@ -1,3 +1,4 @@
+import type { PageResult } from '../model';
 import type { Recordable } from '@vben/types';
 
 import { requestClient } from '#/shared/api/request';
@@ -5,7 +6,6 @@ import { requestClient } from '#/shared/api/request';
 export namespace EducationTextbookApi {
   /** 教材 */
   export interface Textbook {
-    [key: string]: any;
     id: number;
     name: string;
     subjectCode: string;
@@ -21,29 +21,11 @@ export async function getTextbookList(
   pageSize = 10,
   params?: Recordable<any>,
 ) {
-  return requestClient.get<{
-    items: EducationTextbookApi.Textbook[];
-    total: number;
-  }>('/api/education/textbook', {
-    params: { pageNum, pageSize, ...params },
-  });
-}
-
-/** 获取教材详情 */
-export async function getTextbookById(id: number) {
-  return requestClient.get<EducationTextbookApi.Textbook>(
-    `/api/education/textbook/${id}`,
-  );
-}
-
-/** 根据学科和年级获取教材 */
-export async function getTextbookBySubjectAndGrade(
-  subjectCode: string,
-  grade: number,
-) {
-  return requestClient.get<EducationTextbookApi.Textbook[]>(
-    '/api/education/textbook/subject-grade',
-    { params: { subjectCode, grade } },
+  return requestClient.get<PageResult<EducationTextbookApi.Textbook>>(
+    '/api/education/textbook',
+    {
+      params: { pageNum, pageSize, ...params },
+    },
   );
 }
 

@@ -40,7 +40,7 @@ const todos = computed(() => [
   {
     count: failedJobCount.value,
     description: '查看错误原因并重试或取消任务',
-    path: '/knowledge-center/spaces',
+    path: '/knowledge-center/index',
     title: '失败任务',
     type: 'error' as const,
   },
@@ -186,7 +186,7 @@ onUnmounted(() => {
         <NCard
           size="small"
           class="cursor-pointer"
-          @click="router.push('/knowledge-center/spaces')"
+          @click="router.push('/knowledge-center/assets')"
         >
           <NStatistic label="知识条目总量" :value="pointCount" />
           <div class="mt-2 text-xs text-muted-foreground">进入知识条目管理</div>
@@ -204,7 +204,7 @@ onUnmounted(() => {
         <NCard
           size="small"
           class="cursor-pointer"
-          @click="router.push('/knowledge-center/spaces')"
+          @click="router.push('/knowledge-center/index')"
         >
           <NStatistic label="处理中任务" :value="processingJobs" />
           <div class="mt-2 text-xs text-muted-foreground">查看任务进度</div>
@@ -212,7 +212,7 @@ onUnmounted(() => {
         <NCard
           size="small"
           class="cursor-pointer"
-          @click="router.push('/knowledge-center/spaces')"
+          @click="router.push('/knowledge-center/index')"
         >
           <NStatistic label="异常任务" :value="failedJobCount" />
           <div class="mt-2 text-xs text-error">优先处理失败任务</div>
@@ -227,7 +227,7 @@ onUnmounted(() => {
                 {
                   title: '补充知识资产',
                   desc: '新增知识条目或导入业务文档',
-                  path: '/knowledge-center/spaces',
+                  path: '/knowledge-center/assets',
                 },
                 {
                   title: '整理知识关系',
@@ -305,7 +305,7 @@ onUnmounted(() => {
           <NButton
             text
             type="primary"
-            @click="router.push('/knowledge-center/spaces')"
+            @click="router.push('/knowledge-center/index')"
           >
             查看全部任务
           </NButton>

@@ -7,6 +7,10 @@ import type { SystemMenuApi } from '#/features/iam/api';
 import { useAccessStore } from '@vben/stores';
 
 import { z } from '#/adapter/form';
+import {
+  useStatusColumn,
+  useStatusOptions,
+} from '#/features/iam/composables/use-status-options';
 import { getMenuList } from '#/features/iam/api';
 import { $t } from '#/locales';
 
@@ -66,8 +70,13 @@ export function useGridFormSchema(): VbenFormSchema[] {
 
 /**
  * 获取编辑表单的字段配置
+ * 注意：后端 MenuRequest 没有 meta 字段，表单只保留能持久化的项——
+ * meta.icon/meta.keepAlive 由 toMenuRequest 映射为顶层 icon/keepAlive；
+ * meta.title 已删（只保留 name，标题由 normalize 从 name 派生，见 P1-7），
+ * meta.hideInMenu 已删（后端无此字段，填了也会被静默丢弃，见 P1-5）。
  */
 export function useSchema(): VbenFormSchema[] {
+  const { radioOptions } = useStatusOptions();
   return [
     {
       component: 'Input',
@@ -121,11 +130,6 @@ export function useSchema(): VbenFormSchema[] {
         resolve: ({ values }) => ({ if: values.type === 'menu' }),
         triggerFields: ['type'],
       },
-    },
-    {
-      component: 'Input',
-      fieldName: 'meta.title',
-      label: $t('system.menu.menuTitle'),
     },
     {
       component: 'IconPicker',
@@ -192,12 +196,6 @@ export function useSchema(): VbenFormSchema[] {
     {
       component: 'Switch',
       defaultValue: false,
-      fieldName: 'meta.hideInMenu',
-      label: $t('system.menu.hideInMenu'),
-    },
-    {
-      component: 'Switch',
-      defaultValue: false,
       fieldName: 'meta.keepAlive',
       label: $t('system.menu.keepAlive'),
       dependencies: {
@@ -209,10 +207,7 @@ export function useSchema(): VbenFormSchema[] {
       component: 'RadioGroup',
       componentProps: {
         buttonStyle: 'solid',
-        options: [
-          { label: $t('common.normal'), value: '1' },
-          { label: $t('common.disabled'), value: '0' },
-        ],
+        options: radioOptions,
         optionType: 'button',
       },
       defaultValue: '1',
@@ -259,36 +254,17 @@ export function useColumns(
     },
     {
       field: 'component',
-      formatter: ({ row }) => {
-        switch (row.type) {
-          case 'catalog':
-          case 'menu': {
-            return row.component ?? '';
-          }
-          case 'embedded': {
-            return row.meta?.iframeSrc ?? '';
-          }
-          case 'link': {
-            return row.meta?.link ?? '';
-          }
-        }
-        return '';
-      },
+      // embedded/link 的 iframeSrc/link 后端没有对应字段、表单也填不了，
+      // 该列原来恒为空，具有误导性，现只展示后端真实返回的 component。
+      formatter: ({ row }) => row.component ?? '',
       minWidth: 150,
       title: $t('system.menu.component'),
     },
-    {
-      cellRender: {
-        name: 'CellTag',
-        options: [
-          { color: 'success', label: $t('common.normal'), value: '1' },
-          { color: 'error', label: $t('common.disabled'), value: '0' },
-        ],
-      },
-      field: 'status',
-      title: $t('system.menu.status'),
-      width: 100,
-    },
+    // MenuVO.status 是 Integer（数字），CellTag 严格相等匹配必须用数字选项。
+    useStatusColumn<SystemMenuApi.SystemMenu>(
+      $t('system.menu.status'),
+      'number',
+    ),
     {
       align: 'right',
       cellRender: {

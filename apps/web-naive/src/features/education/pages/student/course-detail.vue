@@ -9,13 +9,36 @@ import { NButton, NCard, NEmpty, NSpin, NTag } from 'naive-ui';
 import { message } from '#/adapter/naive';
 import {
   type EducationCourseApi,
+  getCurrentStudent,
   getStudentCourseDetail,
+  startLearning,
 } from '#/features/education';
 
 const route = useRoute();
 const router = useRouter();
 const detail = ref<EducationCourseApi.CourseDetail | null>(null);
 const loading = ref(false);
+const starting = ref(false);
+
+async function handleStartLearning() {
+  const courseId = detail.value?.course.id;
+  if (!courseId || starting.value) return;
+  starting.value = true;
+  try {
+    const student = await getCurrentStudent();
+    if (!student) {
+      message.error('当前账号未关联学生档案');
+      return;
+    }
+    await startLearning(courseId, student.id);
+    message.success('已开始学习');
+  } catch (error) {
+    console.error(error);
+    message.error('开始学习失败，请重试');
+  } finally {
+    starting.value = false;
+  }
+}
 
 onMounted(async () => {
   const id = Number(route.params.id);
@@ -35,6 +58,14 @@ onMounted(async () => {
 <template>
   <Page :title="detail?.course.name || '课程详情'">
     <template #extra>
+      <NButton
+        type="primary"
+        :loading="starting"
+        :disabled="!detail"
+        @click="handleStartLearning"
+      >
+        开始学习
+      </NButton>
       <NButton @click="router.back()">返回课程</NButton>
     </template>
     <NSpin :show="loading">

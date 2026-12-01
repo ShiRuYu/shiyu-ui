@@ -1,10 +1,7 @@
-import type { Recordable } from '@vben/types';
-
 import { requestClient } from '#/shared/api/request';
 
 export namespace SystemTenantApi {
   export interface SystemTenant {
-    [key: string]: any;
     children?: SystemTenant[];
     id: number;
     parentId?: null | number;
@@ -15,14 +12,32 @@ export namespace SystemTenantApi {
     address?: string;
     domain?: string;
     intro?: string;
+    /** 排序（后端 TenantRequest.order / TenantVO.order） */
+    order?: number;
+    /** 负责人（后端 TenantRequest.leader / TenantVO.leader） */
+    leader?: string;
+    /** 邮箱（后端 TenantRequest.email / TenantVO.email） */
+    email?: string;
+    /** 联系电话（后端 TenantVO.phone；TenantRequest 用 contactPhone） */
+    phone?: string;
+    remark?: string;
+    /** 状态：VO 是 Integer，Request 是 String，读写两侧都可能出现 */
     status: number | string;
     adminPassword?: string;
+    adminRoleCode?: string;
     adminRoleName?: string;
     adminUsername?: string;
     authCodeIds?: number[];
     menuIds?: number[];
     createTime?: string;
     updateTime?: string;
+  }
+
+  /** 租户列表客户端过滤条件（租户页是整树加载后前端过滤） */
+  export interface TenantListFilter {
+    code?: string;
+    name?: string;
+    status?: string;
   }
 }
 
@@ -49,7 +64,7 @@ function buildTenantTree(list: SystemTenantApi.SystemTenant[]) {
 
 function filterTenantTree(
   nodes: SystemTenantApi.SystemTenant[],
-  params?: Recordable<any>,
+  params?: SystemTenantApi.TenantListFilter,
 ): SystemTenantApi.SystemTenant[] {
   const name = String(params?.name ?? '')
     .trim()
@@ -70,22 +85,23 @@ function filterTenantTree(
   });
 }
 
-async function getTenantList(params?: Recordable<any>) {
+function countTenantTree(nodes: SystemTenantApi.SystemTenant[]): number {
+  return nodes.reduce(
+    (total, node) => total + 1 + countTenantTree(node.children ?? []),
+    0,
+  );
+}
+
+async function getTenantList(params?: SystemTenantApi.TenantListFilter) {
   const data = await requestClient.get<SystemTenantApi.SystemTenant[]>(
     '/api/iam/tenants/tree',
   );
   const list = Array.isArray(data) ? data : [];
+  const filtered = filterTenantTree(buildTenantTree(list), params);
   return {
-    items: filterTenantTree(buildTenantTree(list), params),
-    total: list.length,
+    items: filtered,
+    total: countTenantTree(filtered),
   };
-}
-
-async function getTenantPage(params?: Recordable<any>) {
-  return requestClient.get<{
-    items: SystemTenantApi.SystemTenant[];
-    total: number;
-  }>('/api/iam/tenants', { params });
 }
 
 async function createTenant(
@@ -114,7 +130,6 @@ export {
   createTenant,
   deleteTenant,
   getTenantList,
-  getTenantPage,
   getTenantTreeOptions,
   updateTenant,
 };

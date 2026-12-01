@@ -65,9 +65,28 @@ async function getAgentById(id: number) {
   );
 }
 
-/** 查询所有 Agent 列表 */
-async function getAgentListAll() {
-  return requestClient.get('/api/agent/agents/definitions');
+/**
+ * 查询所有 Agent 列表。
+ *
+ * 不再调 `/api/agent/agents/definitions`：它返回的 `AgentDefinition` 只有
+ * agentId/name/...，没有 `id`/`status`，调用方取到的 `o.id` 恒为
+ * `undefined` 且停用过滤恒为真。改用分页接口 `getAgentPage`，其
+ * `AgentVO` 带 `id`/`status`，用 `agentId` 做业务值。分页拉取直至总数，
+ * 避免单页截断。
+ */
+async function getAgentListAll(): Promise<AgentAdminApi.AgentVO[]> {
+  const items: AgentAdminApi.AgentVO[] = [];
+  let page = 1;
+  const pageSize = 100;
+  for (;;) {
+    const result = await getAgentPage({ page, pageSize });
+    const pageItems = result?.items ?? [];
+    items.push(...pageItems);
+    const total = result?.total ?? pageItems.length;
+    if (items.length >= total || pageItems.length === 0) break;
+    page += 1;
+  }
+  return items;
 }
 
 /** 新增 Agent */

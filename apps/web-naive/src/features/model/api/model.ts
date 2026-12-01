@@ -2,9 +2,10 @@ import type { Recordable } from '@vben/types';
 
 import { requestClient } from '#/shared/api/request';
 
+import type { PageResult } from './page-result';
+
 export namespace ModelApi {
   export interface ModelItem {
-    [key: string]: any;
     description?: string;
     displayName?: string;
     id: number;
@@ -14,12 +15,8 @@ export namespace ModelApi {
     platformId: number;
     platformName?: string;
     sort?: number;
-    status: number;
-  }
-
-  export interface PageResult<T> {
-    items: T[];
-    total: number;
+    /** 后端线格式为字符串 "1" / "0"。 */
+    status: string;
   }
 }
 
@@ -29,7 +26,7 @@ async function getModelPage(params?: Recordable<any>) {
   if (platformId) {
     query.platformId = platformId;
   }
-  return requestClient.get<ModelApi.PageResult<ModelApi.ModelItem>>(
+  return requestClient.get<PageResult<ModelApi.ModelItem>>(
     '/api/model/model-configurations',
     { params: query },
   );

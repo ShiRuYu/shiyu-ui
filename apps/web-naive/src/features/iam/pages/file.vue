@@ -3,9 +3,10 @@ import type { DataTableColumns, UploadFileInfo } from 'naive-ui';
 
 import type { FileStorageConfig, StoredFile } from '#/features/iam';
 
-import { h, onMounted, onUnmounted, ref } from 'vue';
+import { computed, h, onMounted, onUnmounted, ref } from 'vue';
 
 import { Page } from '@vben/common-ui';
+import { useAccessStore } from '@vben/stores';
 
 import {
   NAlert,
@@ -23,6 +24,9 @@ import {
 
 import { message } from '#/adapter/naive';
 import {
+  FILE_UPLOAD_ACCEPT,
+  FILE_UPLOAD_ALLOWED_EXTENSIONS,
+  FILE_UPLOAD_MAX_SIZE_MB,
   deleteFile,
   downloadFile,
   getFileList,
@@ -34,11 +38,21 @@ import { $t } from '#/locales';
 const files = ref<StoredFile[]>([]);
 const storageConfig = ref<FileStorageConfig>();
 const loading = ref(false);
-const uploading = ref(false);
-const uploadProgress = ref(0);
 const loadError = ref(false);
 let disposed = false;
 let latestLoadRequest = 0;
+
+/**
+ * 文件页按后端 FileController 四码分别控制（P1-13）：
+ * file:list（查看/加载列表）、file:upload（上传区）、
+ * file:download（下载按钮）、file:delete（删除按钮）。
+ */
+const accessStore = useAccessStore();
+const can = (code: string) => accessStore.accessCodes.includes(code);
+const canList = computed(() => can('file:list'));
+const canUpload = computed(() => can('file:upload'));
+const canDownload = computed(() => can('file:download'));
+const canDelete = computed(() => can('file:delete'));
 
 const storageLabels: Record<string, string> = {
   'aliyun-oss': 'Alibaba Cloud OSS',
@@ -68,41 +82,97 @@ async function loadData() {
   }
 }
 
+interface UploadTask {
+  id: number;
+  name: string;
+  percent: number;
+  status: 'uploading' | 'done' | 'error';
+  message?: string;
+}
+
+const uploadTasks = ref<UploadTask[]>([]);
+const uploadQueue: File[] = [];
+let uploadTaskId = 0;
+let uploadRunning = false;
+
+/** 串行上传：多文件排队逐个上传，每个文件维护独立进度（P2-10） */
+async function processUploadQueue() {
+  if (uploadRunning) return;
+  uploadRunning = true;
+  while (uploadQueue.length > 0) {
+    const next = uploadQueue.shift();
+    if (!next) break;
+    const task: UploadTask = {
+      id: ++uploadTaskId,
+      name: next.name,
+      percent: 0,
+      status: 'uploading',
+    };
+    uploadTasks.value = [...uploadTasks.value, task];
+    try {
+      const stored = await uploadFile({
+        file: next,
+        onProgress: ({ percent }) => {
+          if (disposed) return;
+          task.percent = percent;
+        },
+      });
+      if (disposed) return;
+      task.percent = 100;
+      task.status = 'done';
+      files.value.unshift(stored);
+      message.success($t('page.file.uploadSuccess'));
+    } catch (error) {
+      if (disposed) return;
+      task.status = 'error';
+      task.message =
+        error instanceof Error ? error.message : '上传失败，请稍后重试';
+      // 上传失败由全局错误拦截器统一弹错，这里只在任务行上记状态，不重复弹错。
+    }
+  }
+  uploadRunning = false;
+}
+
 function handleUpload({ file }: { file: UploadFileInfo }) {
   const rawFile = file.file;
   if (!rawFile) return false;
 
-  uploading.value = true;
-  uploadProgress.value = 0;
-  uploadFile({
-    file: rawFile,
-    onError: (error) => {
-      if (disposed) return;
-      uploading.value = false;
-      message.error(error.message);
-    },
-    onProgress: ({ percent }) => {
-      if (disposed) return;
-      uploadProgress.value = percent;
-    },
-    onSuccess: (storedFile) => {
-      if (disposed) return;
-      files.value.unshift(storedFile);
-      uploading.value = false;
-      message.success($t('page.file.uploadSuccess'));
-    },
-  }).catch(() => undefined);
+  // 前端先校验：后缀白名单与单文件上限与后端扫描器一致，被拒时直接提示，
+  // 不发请求；后端仍会二次校验。
+  const ext = rawFile.name.split('.').pop()?.toLowerCase() ?? '';
+  if (
+    !(FILE_UPLOAD_ALLOWED_EXTENSIONS as readonly string[]).includes(ext)
+  ) {
+    message.error(
+      `不支持的文件类型，仅支持：${FILE_UPLOAD_ALLOWED_EXTENSIONS.join('、')}`,
+    );
+    return false;
+  }
+  if (rawFile.size > FILE_UPLOAD_MAX_SIZE_MB * 1024 * 1024) {
+    message.error(`单个文件不能超过 ${FILE_UPLOAD_MAX_SIZE_MB} MB`);
+    return false;
+  }
+  uploadQueue.push(rawFile);
+  void processUploadQueue();
   return false;
 }
 
+const deletingKeys = ref<Set<string>>(new Set());
+
 async function handleDelete(file: StoredFile) {
+  if (deletingKeys.value.has(file.key)) return;
+  deletingKeys.value = new Set(deletingKeys.value).add(file.key);
   try {
     await deleteFile(file.key);
     if (disposed) return;
     files.value = files.value.filter((item) => item.key !== file.key);
     message.success($t('page.file.deleteSuccess'));
   } catch {
-    if (!disposed) message.error('文件删除失败，请稍后重试');
+    // 请求失败由全局错误拦截器统一弹错，不在这里重复弹两遍。
+  } finally {
+    const next = new Set(deletingKeys.value);
+    next.delete(file.key);
+    deletingKeys.value = next;
   }
 }
 
@@ -110,7 +180,7 @@ async function handleDownload(file: StoredFile) {
   try {
     await downloadFile(file);
   } catch {
-    if (!disposed) message.error('文件下载失败，请稍后重试');
+    // 请求失败由全局错误拦截器统一弹错，不在这里重复弹两遍。
   }
 }
 
@@ -123,7 +193,7 @@ function formatSize(bytes: number) {
   return `${(bytes / 1_073_741_824).toFixed(1)} GB`;
 }
 
-const columns: DataTableColumns<StoredFile> = [
+const columns = computed<DataTableColumns<StoredFile>>(() => [
   { key: 'name', title: () => $t('page.file.fileName') },
   {
     key: 'size',
@@ -159,38 +229,52 @@ const columns: DataTableColumns<StoredFile> = [
         {},
         {
           default: () => [
-            h(
-              NButton,
-              {
-                size: 'small',
-                type: 'primary',
-                onClick: () => handleDownload(row),
-              },
-              { default: () => $t('page.file.download') },
-            ),
-            h(
-              NPopconfirm,
-              { onPositiveClick: () => handleDelete(row) },
-              {
-                default: () => $t('page.file.deleteConfirm'),
-                trigger: () =>
+            ...(canDownload.value
+              ? [
                   h(
                     NButton,
-                    { size: 'small', type: 'error' },
-                    { default: () => $t('common.delete') },
+                    {
+                      size: 'small',
+                      type: 'primary',
+                      onClick: () => handleDownload(row),
+                    },
+                    { default: () => $t('page.file.download') },
                   ),
-              },
-            ),
+                ]
+              : []),
+            ...(canDelete.value
+              ? [
+                  h(
+                    NPopconfirm,
+                    { onPositiveClick: () => handleDelete(row) },
+                    {
+                      default: () => $t('page.file.deleteConfirm'),
+                      trigger: () =>
+                        h(
+                          NButton,
+                          {
+                            disabled: deletingKeys.value.has(row.key),
+                            loading: deletingKeys.value.has(row.key),
+                            size: 'small',
+                            type: 'error',
+                          },
+                          { default: () => $t('common.delete') },
+                        ),
+                    },
+                  ),
+                ]
+              : []),
           ],
         },
       ),
     title: () => $t('page.file.actions'),
     width: 180,
   },
-];
+]);
 
 onMounted(() => {
-  void loadData();
+  // 无 file:list 不加载列表（P1-13）。
+  if (canList.value) void loadData();
 });
 
 onUnmounted(() => {
@@ -202,81 +286,107 @@ onUnmounted(() => {
 <template>
   <Page :title="$t('page.file.title')">
     <NCard>
-      <NAlert class="mb-4" type="info">
-        <div class="flex flex-wrap items-center gap-2">
-          <span>{{ $t('page.file.currentStorage') }}</span>
-          <NTag type="success">
-            {{
-              storageLabels[storageConfig?.currentType ?? 'local'] ??
-              storageConfig?.currentType
-            }}
-          </NTag>
-          <span class="text-muted-foreground">
-            {{ $t('page.file.storageConfiguredByServer') }}
-          </span>
-        </div>
+      <NAlert v-if="!canList" type="warning">
+        无文件查看权限（file:list），请联系管理员。
       </NAlert>
-      <NAlert v-if="loadError" class="mb-4" type="warning">
-        文件列表加载失败，请点击刷新重试。
-      </NAlert>
-
-      <NUpload
-        :default-upload="false"
-        :disabled="uploading"
-        :multiple="true"
-        @before-upload="handleUpload"
-      >
-        <NUploadDragger>
-          <div class="flex flex-col items-center py-8">
-            <NIcon size="48" color="#18a058">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <path
-                  d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"
-                />
-                <polyline points="14 2 14 8 20 8" />
-                <line x1="12" y1="18" x2="12" y2="12" />
-                <line x1="9" y1="15" x2="15" y2="15" />
-              </svg>
-            </NIcon>
-            <p class="mt-2 text-base">{{ $t('page.file.uploadHint') }}</p>
-            <p class="text-muted-foreground mt-1 text-sm">
-              {{ $t('page.file.uploadDescription') }}
-            </p>
+      <template v-else>
+        <NAlert class="mb-4" type="info">
+          <div class="flex flex-wrap items-center gap-2">
+            <span>{{ $t('page.file.currentStorage') }}</span>
+            <NTag type="success">
+              {{
+                storageLabels[storageConfig?.currentType ?? 'local'] ??
+                storageConfig?.currentType
+              }}
+            </NTag>
+            <span class="text-muted-foreground">
+              {{ $t('page.file.storageConfiguredByServer') }}
+            </span>
           </div>
-        </NUploadDragger>
-      </NUpload>
+        </NAlert>
+        <NAlert v-if="loadError" class="mb-4" type="warning">
+          <div class="flex items-center gap-2">
+            <span>文件列表加载失败。</span>
+            <NButton size="small" @click="loadData">重试</NButton>
+          </div>
+        </NAlert>
 
-      <NProgress
-        v-if="uploading"
-        :percentage="uploadProgress"
-        indicator-placement="inside"
-        processing
-        class="mt-4"
-      />
+        <NUpload
+          v-if="canUpload"
+          :accept="FILE_UPLOAD_ACCEPT"
+          :default-upload="false"
+          :multiple="true"
+          @before-upload="handleUpload"
+        >
+          <NUploadDragger>
+            <div class="flex flex-col items-center py-8">
+              <NIcon size="48" color="#18a058">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path
+                    d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"
+                  />
+                  <polyline points="14 2 14 8 20 8" />
+                  <line x1="12" y1="18" x2="12" y2="12" />
+                  <line x1="9" y1="15" x2="15" y2="15" />
+                </svg>
+              </NIcon>
+              <p class="mt-2 text-base">{{ $t('page.file.uploadHint') }}</p>
+              <p class="text-muted-foreground mt-1 text-sm">
+                {{ $t('page.file.uploadDescription') }}
+              </p>
+              <p class="text-muted-foreground mt-1 text-sm">
+                支持 pdf、docx、md、txt、png、jpg、gif、webp 等格式，单个文件不超过
+                {{ FILE_UPLOAD_MAX_SIZE_MB }} MB；多文件将依次上传。
+              </p>
+            </div>
+          </NUploadDragger>
+        </NUpload>
 
-      <div class="mt-4 flex justify-end">
-        <NButton :loading="loading" @click="loadData">
-          {{ $t('common.refresh') }}
-        </NButton>
-      </div>
+        <div v-if="uploadTasks.length > 0" class="mt-4 space-y-2">
+          <div v-for="task in uploadTasks" :key="task.id">
+            <div class="flex items-center justify-between text-sm">
+              <span>{{ task.name }}</span>
+              <span v-if="task.status === 'done'" class="text-green-600">
+                已完成
+              </span>
+              <span v-else-if="task.status === 'error'" class="text-red-500">
+                {{ task.message ?? '上传失败' }}
+              </span>
+              <span v-else>{{ task.percent }}%</span>
+            </div>
+            <NProgress
+              :percentage="task.percent"
+              :status="task.status === 'error' ? 'error' : undefined"
+              :processing="task.status === 'uploading'"
+              indicator-placement="inside"
+            />
+          </div>
+        </div>
 
-      <NDataTable
-        class="mt-3"
-        :columns="columns"
-        :data="files"
-        :loading="loading"
-        :pagination="{ pageSize: 10 }"
-        :row-key="(row: StoredFile) => row.key"
-        striped
-      />
+        <div class="mt-4 flex justify-end">
+          <NButton :loading="loading" @click="loadData">
+            {{ $t('common.refresh') }}
+          </NButton>
+        </div>
+
+        <NDataTable
+          class="mt-3"
+          :columns="columns"
+          :data="files"
+          :loading="loading"
+          :pagination="{ pageSize: 10 }"
+          :row-key="(row: StoredFile) => row.key"
+          striped
+        />
+      </template>
     </NCard>
   </Page>
 </template>

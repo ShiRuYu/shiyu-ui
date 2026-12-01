@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import type {
+  KnowledgeGraphNode,
+  KnowledgeGraphResponse,
   KnowledgePoint,
   KnowledgeRelation,
 } from '#/features/knowledge/api';
 import type {
   KnowledgeGraphEdge,
-  KnowledgeGraphNode,
+  KnowledgeGraphNode as FlowKnowledgeGraphNode,
 } from '#/features/knowledge/ui/knowledge-graph-canvas.vue';
 
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
@@ -34,30 +36,25 @@ import {
   getKnowledgePointGraph,
   getKnowledgePoints,
   getKnowledgeRelations,
+  toKnowledgePoint,
 } from '#/features/knowledge/api';
+import { relationTypeMeta } from '#/features/knowledge/model/status';
 import KnowledgeEmptyState from '#/features/knowledge/ui/knowledge-empty-state.vue';
 import KnowledgeGraphCanvas from '#/features/knowledge/ui/knowledge-graph-canvas.vue';
 import KnowledgeSpaceHeader from '#/features/knowledge/ui/knowledge-space-header.vue';
 import { useKnowledgeStore } from '#/store';
-
-interface PointGraph {
-  childNodes?: KnowledgePoint[];
-  node?: KnowledgePoint;
-  parentNodes?: KnowledgePoint[];
-  relatedNodes?: KnowledgePoint[];
-}
 
 const route = useRoute();
 const message = useMessage();
 const store = useKnowledgeStore();
 const { activeSpaceId } = storeToRefs(store);
 const options = ref<{ label: string; value: number }[]>([]);
+const optionsTruncated = ref(false);
 const selectedId = ref<number>();
 const selectedNode = ref<KnowledgePoint>();
-const graph = ref<PointGraph>();
+const graph = ref<KnowledgeGraphResponse>();
 const loading = ref(false);
 const relations = ref<KnowledgeRelation[]>([]);
-const graphCanvasKey = ref(0);
 type GraphGroup = 'center' | 'child' | 'parent' | 'related';
 
 function comparePoints(left: KnowledgePoint, right: KnowledgePoint) {
@@ -68,13 +65,8 @@ function comparePoints(left: KnowledgePoint, right: KnowledgePoint) {
   );
 }
 
-function toPoint(node: { code: string; id: number; name: string }) {
-  return {
-    code: node.code,
-    id: node.id,
-    name: node.name,
-    spaceId: activeSpaceId.value ?? 0,
-  } satisfies KnowledgePoint;
+function toPoint(node: KnowledgeGraphNode) {
+  return toKnowledgePoint(node, activeSpaceId.value ?? 0);
 }
 
 function uniqueSortedPoints(points: KnowledgePoint[]) {
@@ -87,9 +79,9 @@ const pointGroups = computed<Record<GraphGroup, KnowledgePoint[]>>(() => {
   const center = graph.value?.node;
   if (!center) return { center: [], parent: [], child: [], related: [] };
 
-  const parent = [...(graph.value?.parentNodes || [])];
-  const child = [...(graph.value?.childNodes || [])];
-  const related = [...(graph.value?.relatedNodes || [])];
+  const parent = (graph.value?.parentNodes || []).map(toPoint);
+  const child = (graph.value?.childNodes || []).map(toPoint);
+  const related = (graph.value?.relatedNodes || []).map(toPoint);
   for (const relation of relations.value) {
     const relationNode =
       relation.sourceId === center.id ? relation.target : relation.source;
@@ -108,52 +100,12 @@ const pointGroups = computed<Record<GraphGroup, KnowledgePoint[]>>(() => {
   }
 
   return {
-    center: [center],
+    center: [toPoint(center)],
     parent: uniqueSortedPoints(parent),
     child: uniqueSortedPoints(child),
     related: uniqueSortedPoints(related),
   };
 });
-
-const relationTypeMeta: Record<
-  string,
-  {
-    description: string;
-    label: string;
-    tagType: 'default' | 'info' | 'primary' | 'success' | 'warning';
-  }
-> = {
-  PRE: {
-    description: '目标知识依赖当前知识',
-    label: '前置',
-    tagType: 'success',
-  },
-  NEXT: {
-    description: '目标知识适合在当前知识之后学习',
-    label: '后续',
-    tagType: 'warning',
-  },
-  INCLUDE: {
-    description: '当前知识包含目标知识',
-    label: '包含',
-    tagType: 'primary',
-  },
-  RELATED: {
-    description: '两个知识点存在横向关联',
-    label: '相关',
-    tagType: 'info',
-  },
-  SIMILAR: {
-    description: '两个知识点内容或语义相似',
-    label: '相似',
-    tagType: 'info',
-  },
-  BELONG: {
-    description: '当前知识归属于目标知识',
-    label: '归属',
-    tagType: 'default',
-  },
-};
 
 const relationTypeOptions = Object.entries(relationTypeMeta).map(
   ([value, meta]) => ({
@@ -209,7 +161,7 @@ const selectedRelations = computed(() => {
     });
 });
 
-const flowNodes = computed<KnowledgeGraphNode[]>(() => {
+const flowNodes = computed<FlowKnowledgeGraphNode[]>(() => {
   const groups: Array<[GraphGroup, KnowledgePoint[]]> = [
     ['center', pointGroups.value.center],
     ['parent', pointGroups.value.parent],
@@ -284,6 +236,7 @@ const relationSourceId = ref<number>();
 const relationTargetId = ref<number>();
 const relationType = ref('PRE');
 const relationOriginalType = ref('PRE');
+const relationOriginalWeight = ref(1);
 const relationWeight = ref(1);
 const relationSaving = ref(false);
 let disposed = false;
@@ -319,6 +272,8 @@ async function loadOptions(
       label: `${item.code} · ${item.name}`,
       value: item.id,
     }));
+    // 下拉只取前 500 条，超量时明确提示，不静默截断。
+    optionsTruncated.value = result.total > result.items.length;
     if (
       reset ||
       !options.value.some((item) => item.value === selectedId.value)
@@ -356,10 +311,11 @@ async function loadGraph() {
     ) {
       return;
     }
-    graph.value = graphResult as PointGraph;
+    graph.value = graphResult;
     relations.value = relationResult || [];
-    selectedNode.value = graph.value.node;
-    graphCanvasKey.value += 1;
+    selectedNode.value = graph.value.node
+      ? toPoint(graph.value.node)
+      : undefined;
   } catch {
     if (!disposed && requestId === latestGraphRequest) {
       message.error('图谱数据加载失败，请稍后重试');
@@ -434,6 +390,7 @@ function editRelation(relation: KnowledgeRelation) {
   relationTargetId.value = relation.targetId;
   relationType.value = relation.relationType;
   relationOriginalType.value = relation.relationType;
+  relationOriginalWeight.value = relation.weight ?? 1;
   relationWeight.value = relation.weight ?? 1;
   relationModalVisible.value = true;
 }
@@ -448,6 +405,9 @@ async function removeRelationValue(relation: KnowledgeRelation) {
 async function saveRelation() {
   if (!relationSourceId.value || !relationTargetId.value) return;
   relationSaving.value = true;
+  // 后端没有关系更新接口，编辑仍是先删后建的两步写：删成功、建失败时
+  // 按原值重建并明确提示，不让关系无声丢失。
+  let deletedOriginal = false;
   try {
     if (relationEditing.value) {
       await deleteKnowledgeRelation(
@@ -455,6 +415,7 @@ async function saveRelation() {
         relationTargetId.value,
         relationOriginalType.value,
       );
+      deletedOriginal = true;
     }
     await createKnowledgeRelation({
       sourceId: relationSourceId.value,
@@ -466,7 +427,21 @@ async function saveRelation() {
     relationModalVisible.value = false;
     await loadGraph();
   } catch {
-    if (!disposed) message.error('关系保存失败，请稍后重试');
+    if (!disposed && deletedOriginal) {
+      try {
+        await createKnowledgeRelation({
+          sourceId: relationSourceId.value,
+          targetId: relationTargetId.value,
+          type: relationOriginalType.value,
+          weight: relationOriginalWeight.value,
+        });
+        message.error('关系保存失败，已恢复原关系');
+      } catch {
+        message.error('关系保存失败，原关系未能恢复，请手动重新创建');
+      }
+    } else if (!disposed) {
+      message.error('关系保存失败，请稍后重试');
+    }
   } finally {
     if (!disposed) relationSaving.value = false;
   }
@@ -524,6 +499,12 @@ onUnmounted(() => {
           placeholder="选择中心知识点"
           @update:value="loadGraph"
         />
+        <div
+          v-if="optionsTruncated"
+          class="mt-2 text-xs text-warning"
+        >
+          知识点超过 500 条，仅展示前 500 条，请用图谱搜索或缩小空间范围。
+        </div>
         <div class="mt-4 rounded-lg bg-muted p-4 text-sm text-muted-foreground">
           点击图中节点切换分析中心，关系新增、编辑和删除统一在右侧节点详情中完成。
         </div>
@@ -549,7 +530,6 @@ onUnmounted(() => {
             class="h-[680px] w-full overflow-hidden rounded-xl border bg-muted/20"
           >
             <KnowledgeGraphCanvas
-              :key="graphCanvasKey"
               :edges="flowEdges"
               :nodes="flowNodes"
               :selected-id="selectedId"
@@ -591,6 +571,7 @@ onUnmounted(() => {
             </div>
           </div>
           <NButton
+            v-access:code="['knowledge:relation']"
             class="mt-5"
             type="primary"
             block
@@ -630,6 +611,7 @@ onUnmounted(() => {
                 </div>
                 <div class="mt-2 flex justify-end gap-2">
                   <NButton
+                    v-access:code="['knowledge:relation']"
                     size="small"
                     secondary
                     @click="editRelation(relation)"
@@ -637,6 +619,7 @@ onUnmounted(() => {
                     编辑
                   </NButton>
                   <NButton
+                    v-access:code="['knowledge:relation']"
                     size="small"
                     secondary
                     type="error"

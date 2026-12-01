@@ -1,13 +1,9 @@
+import type { PageResult } from '../model';
+
 import { requestClient } from '#/shared/api/request';
 
 export namespace EducationSubjectApi {
-  export interface PageResult<T> {
-    items: T[];
-    total: number;
-  }
-
   export interface Subject {
-    [key: string]: any;
     id: number;
     code: string;
     name: string;
@@ -18,32 +14,11 @@ export namespace EducationSubjectApi {
 }
 
 async function getSubjectList(pageNum = 1, pageSize = 10) {
-  return requestClient.get<
-    EducationSubjectApi.PageResult<EducationSubjectApi.Subject>
-  >('/api/education/subject', {
-    params: { pageNum, pageSize },
-  });
-}
-
-async function getSubjectById(id: number) {
-  return requestClient.get<EducationSubjectApi.Subject>(
-    `/api/education/subject/${id}`,
-  );
-}
-
-async function getSubjectByCode(code: string) {
-  return requestClient.get<EducationSubjectApi.Subject>(
-    '/api/education/subject/code',
+  return requestClient.get<PageResult<EducationSubjectApi.Subject>>(
+    '/api/education/subject',
     {
-      params: { code },
+      params: { pageNum, pageSize },
     },
-  );
-}
-
-async function getSubjectByGradeLevel(gradeLevel: string) {
-  return requestClient.get<EducationSubjectApi.Subject[]>(
-    '/api/education/subject/grade-level',
-    { params: { gradeLevel } },
   );
 }
 
@@ -74,9 +49,6 @@ async function getSubjectOptions() {
 export {
   createSubject,
   deleteSubject,
-  getSubjectByCode,
-  getSubjectByGradeLevel,
-  getSubjectById,
   getSubjectList,
   getSubjectOptions,
   updateSubject,

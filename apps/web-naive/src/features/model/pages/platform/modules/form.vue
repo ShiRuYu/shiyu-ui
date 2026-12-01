@@ -32,7 +32,7 @@ const [Form, formApi] = useVbenForm({
 
 function resetForm() {
   formApi.reset();
-  formApi.setValues(formData.value || {});
+  formApi.setValues({ ...(formData.value || {}) });
 }
 
 const [Modal, modalApi] = useVbenModal<PlatformApi.PlatformItem>({
@@ -41,23 +41,38 @@ const [Modal, modalApi] = useVbenModal<PlatformApi.PlatformItem>({
     if (valid) {
       modalApi.lock();
       const data = await formApi.getValues();
+      const isCreate = !formData.value?.id;
+      const submitData: Omit<PlatformApi.PlatformItem, 'id'> = {
+        // 清除密钥与设置新密钥不能同时提交：clearApiKey 时不传 apiKey，
+        // 后端按 clearApiKey 清空，不要用 '' 静默覆盖用户输入。
+        apiKey: data.clearApiKey ? undefined : data.apiKey,
+        adapterType: isCreate
+          ? data.adapterType || 'OPENAI_COMPATIBLE'
+          : formData.value?.adapterType
+            ? data.adapterType
+            : undefined,
+        availableModels: data.availableModels,
+        baseUrl: data.baseUrl,
+        clearApiKey: data.clearApiKey,
+        code: data.code,
+        extraConfig: data.extraConfig,
+        isDefault: data.isDefault,
+        maxRetries: data.maxRetries,
+        maxTokens: data.maxTokens,
+        name: data.name,
+        remark: data.remark,
+        status: data.status,
+        temperature: data.temperature,
+      };
       try {
-        const submitData = { ...data };
-        if (submitData.clearApiKey) {
-          submitData.apiKey = '';
-        }
-        submitData.adapterType = submitData.adapterType || 'OPENAI_COMPATIBLE';
-        if (submitData.status !== undefined) {
-          submitData.status = String(submitData.status);
-        }
         await (formData.value?.id
           ? updatePlatform(formData.value.id, submitData)
           : createPlatform(submitData));
         message.success($t('ui.actionMessage.operationSuccess'));
         modalApi.close();
         emit('success');
-      } catch (error) {
-        console.error(error);
+      } catch {
+        message.error($t('ui.actionMessage.operationFailed'));
       } finally {
         modalApi.lock(false);
       }
@@ -70,7 +85,7 @@ const [Modal, modalApi] = useVbenModal<PlatformApi.PlatformItem>({
       formData.value = data?.id ? data : undefined;
       await nextTick();
       if (data?.id) {
-        formApi.setValues(data);
+        formApi.setValues({ ...data });
       }
     }
   },

@@ -38,6 +38,30 @@ function setPartial(partial: Partial<AgentGraphApi.FormNode>) {
   emit('update:nodeData', { ...props.nodeData, ...partial });
 }
 
+/**
+ * Switching node type resets `config` to the new type's fields: keys the new
+ * type also declares are kept, everything else is dropped, and missing
+ * fields fall back to their declared defaults. Without this, stale fields
+ * from the previous type were silently sent to the backend.
+ */
+function changeNodeType(nextType: string) {
+  const meta = props.nodeTypeMeta.find((nt) => nt.code === nextType);
+  const currentConfig = props.nodeData.config ?? {};
+  const nextConfig: Record<string, any> = {};
+  for (const field of meta?.fields ?? []) {
+    if (field.key in currentConfig) {
+      nextConfig[field.key] = currentConfig[field.key];
+    } else if (field.defaultValue !== undefined) {
+      nextConfig[field.key] = field.defaultValue;
+    }
+  }
+  emit('update:nodeData', {
+    ...props.nodeData,
+    nodeType: nextType,
+    config: nextConfig,
+  });
+}
+
 function updateCommon(
   key:
     | 'errorStrategy'
@@ -81,11 +105,33 @@ function applyAdvancedConfig() {
 const apiOptionsCache = ref<
   Record<string, Array<{ label: string; value: any }>>
 >({});
+/** Per-field request sequence; stale responses are ignored. */
+const apiOptionsSeq = ref<Record<string, number>>({});
 
-function buildUrl(url: string): string {
-  return url.replaceAll(/\{(\w+)\}/g, (_: string, key: string) => {
-    return props.nodeData.config?.[key] ?? '';
+/**
+ * Resolve a metadata URL template. Returns null (and the request is skipped)
+ * when a `{placeholder}` has no value yet, or when the URL is not
+ * same-origin: the request carries the Bearer token, so it must never be
+ * sent to an arbitrary host from backend metadata.
+ */
+function buildUrl(url: string): null | string {
+  let missing = false;
+  const resolved = url.replaceAll(/\{(\w+)\}/g, (_: string, key: string) => {
+    const value = props.nodeData.config?.[key];
+    if (value === undefined || value === null || value === '') {
+      missing = true;
+      return '';
+    }
+    return String(value);
   });
+  if (missing) return null;
+  if (resolved.startsWith('/')) return resolved;
+  try {
+    if (new URL(resolved).origin === window.location.origin) return resolved;
+  } catch {
+    return null;
+  }
+  return null;
 }
 
 function normalizeSource(
@@ -113,7 +159,14 @@ function normalizeSource(
 async function loadApiOptions(field: NodeTypeApi.FieldMeta) {
   const src = normalizeSource(field);
   if (!src) return;
-  const cacheKey = field.key;
+  // Cache key includes the node type and the dependency value, so two types
+  // (or two dependency values) never share one field's options.
+  const dependsValue = src.dependsOn
+    ? props.nodeData.config?.[src.dependsOn]
+    : '';
+  const cacheKey = `${props.nodeData.nodeType}:${field.key}:${dependsValue ?? ''}`;
+  const requestSeq = (apiOptionsSeq.value[cacheKey] ?? 0) + 1;
+  apiOptionsSeq.value[cacheKey] = requestSeq;
   let options: Array<{ label: string; value: any }> = [];
 
   if (src.type === 'dict' && src.dictType) {
@@ -129,6 +182,7 @@ async function loadApiOptions(field: NodeTypeApi.FieldMeta) {
     }
   } else if (src.type === 'api' && src.url) {
     const resolvedUrl = buildUrl(src.url);
+    if (resolvedUrl === null) return;
     try {
       const res: any = await requestClient.get(resolvedUrl);
       const items = Array.isArray(res) ? res : (res?.data ?? []);
@@ -141,6 +195,7 @@ async function loadApiOptions(field: NodeTypeApi.FieldMeta) {
     }
   }
 
+  if (apiOptionsSeq.value[cacheKey] !== requestSeq) return;
   apiOptionsCache.value[cacheKey] = options;
 }
 
@@ -170,7 +225,7 @@ watch(
         // If current value is not in new options, clear it
         const currentVal = getConfigValue(f.key);
         if (currentVal !== undefined && currentVal !== '') {
-          const opts = apiOptionsCache.value[f.key];
+          const opts = apiOptionsCache.value[fieldCacheKey(f)];
           if (opts && !opts.some((o) => o.value === currentVal)) {
             updateField(f.key, '');
           }
@@ -181,9 +236,17 @@ watch(
   { deep: true },
 );
 
+function fieldCacheKey(field: NodeTypeApi.FieldMeta): string {
+  const src = normalizeSource(field);
+  const dependsValue = src?.dependsOn
+    ? props.nodeData.config?.[src.dependsOn]
+    : '';
+  return `${props.nodeData.nodeType}:${field.key}:${dependsValue ?? ''}`;
+}
+
 function getFieldOptions(field: NodeTypeApi.FieldMeta) {
   if (normalizeSource(field)) {
-    return apiOptionsCache.value[field.key] || [];
+    return apiOptionsCache.value[fieldCacheKey(field)] || [];
   }
   const options = field.options?.options ?? field.options;
   if (options) {
@@ -223,7 +286,7 @@ function isMultipleField(field: NodeTypeApi.FieldMeta) {
           nodeTypeMeta.map((nt) => ({ label: nt.name, value: nt.code }))
         "
         size="small"
-        @update:value="(v: string) => setPartial({ nodeType: v })"
+        @update:value="(v: string) => changeNodeType(v)"
       />
     </div>
 
@@ -290,7 +353,8 @@ function isMultipleField(field: NodeTypeApi.FieldMeta) {
           size="small"
           :options="[
             { label: $t('agent.nodeErrorThrow'), value: 'THROW' },
-            { label: $t('agent.nodeErrorContinue'), value: 'CONTINUE' },
+            { label: '忽略并继续 (IGNORE)', value: 'IGNORE' },
+            { label: '使用默认值 (DEFAULT)', value: 'DEFAULT' },
           ]"
           @update:value="(v: string) => updateCommon('errorStrategy', v)"
         />
@@ -323,7 +387,7 @@ function isMultipleField(field: NodeTypeApi.FieldMeta) {
           :max-tag-count="isMultipleField(field) ? 3 : undefined"
           :loading="
             normalizeSource(field) &&
-            !apiOptionsCache[field.key] &&
+            !apiOptionsCache[fieldCacheKey(field)] &&
             !normalizeSource(field)?.dependsOn
           "
           size="small"

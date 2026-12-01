@@ -4,7 +4,8 @@ import type { DataTableColumns, FormInst, FormRules } from 'naive-ui';
 import type { KnowledgeSpace } from '#/features/knowledge/api';
 import type { SpaceMember } from '#/features/knowledge/api';
 
-import { h, onMounted, onUnmounted, reactive, ref } from 'vue';
+import { computed, h, onMounted, onUnmounted, reactive, ref } from 'vue';
+import { useRoute } from 'vue-router';
 
 import { Page } from '@vben/common-ui';
 
@@ -24,6 +25,8 @@ import {
 } from 'naive-ui';
 import { storeToRefs } from 'pinia';
 
+import { useAccessStore } from '@vben/stores';
+
 import { dialog } from '#/adapter/naive';
 import {
   createSpace,
@@ -36,20 +39,27 @@ import {
   replaceSpaceMembers,
   updateSpace,
 } from '#/features/knowledge/api';
+import type { SpacePayload, UpdateSpacePayload } from '#/features/knowledge/api';
+import { usePagedList } from '#/features/knowledge/composables';
 import KnowledgeEmptyState from '#/features/knowledge/ui/knowledge-empty-state.vue';
 import KnowledgeStatusTag from '#/features/knowledge/ui/knowledge-status-tag.vue';
 import { useKnowledgeStore } from '#/store';
 
 const message = useMessage();
+const route = useRoute();
 const store = useKnowledgeStore();
 const { activeSpaceId } = storeToRefs(store);
+const accessStore = useAccessStore();
+const canDeleteSpace = computed(() =>
+  accessStore.accessCodes.includes('knowledge:delete'),
+);
 const keyword = ref('');
 const rows = ref<KnowledgeSpace[]>([]);
-const total = ref(0);
+const { clampPage, pagination, total } = usePagedList();
 const loading = ref(false);
-const pagination = reactive({ page: 1, pageSize: 10 });
 const show = ref(false);
 const saving = ref(false);
+const membersSaveFailed = ref(false);
 const editing = ref<KnowledgeSpace>();
 const formRef = ref<FormInst>();
 const members = ref<SpaceMember[]>([]);
@@ -72,6 +82,7 @@ const form = reactive({
   name: '',
   rerankProfile: 'default',
   reviewMode: 'OPTIONAL',
+  status: 1,
 });
 const rules: FormRules = {
   code: [
@@ -100,6 +111,11 @@ async function loadPage() {
     if (disposed || requestId !== latestListRequest) return;
     rows.value = result.items;
     total.value = result.total;
+    // 删到页末后不把用户停在空页上。
+    if (clampPage()) {
+      await loadPage();
+      return;
+    }
   } catch {
     if (!disposed && requestId === latestListRequest) {
       message.error('加载知识空间失败');
@@ -134,6 +150,7 @@ async function open(row?: KnowledgeSpace) {
           name: row.name,
           rerankProfile: row.rerankProfile,
           reviewMode: row.reviewMode,
+          status: row.status ?? 1,
         }
       : {
           accessMode: 'PRIVATE',
@@ -148,10 +165,12 @@ async function open(row?: KnowledgeSpace) {
           name: '',
           rerankProfile: 'default',
           reviewMode: 'OPTIONAL',
+          status: 1,
         },
   );
   members.value = [];
   membersLoaded.value = false;
+  membersSaveFailed.value = false;
   show.value = true;
   if (!row) return;
   try {
@@ -166,23 +185,131 @@ async function open(row?: KnowledgeSpace) {
   }
 }
 
+/** 新建只发创建字段（后端 `CreateSpaceRequest` 没有 `status`）。 */
+function toCreatePayload(formValue: typeof form): SpacePayload {
+  const {
+    accessMode,
+    bindingMode,
+    chunkOverlap,
+    chunkSize,
+    chunkStrategy,
+    code,
+    description,
+    domainCode,
+    embeddingProfile,
+    name,
+    rerankProfile,
+    reviewMode,
+  } = formValue;
+  return {
+    accessMode,
+    bindingMode,
+    chunkOverlap,
+    chunkSize,
+    chunkStrategy,
+    code,
+    description,
+    domainCode,
+    embeddingProfile,
+    name,
+    rerankProfile,
+    reviewMode,
+  };
+}
+
+/** 更新只发白名单字段：不发 `code`，补 `status`。 */
+function toUpdatePayload(formValue: typeof form): UpdateSpacePayload {
+  const {
+    accessMode,
+    bindingMode,
+    chunkOverlap,
+    chunkSize,
+    chunkStrategy,
+    description,
+    domainCode,
+    embeddingProfile,
+    name,
+    rerankProfile,
+    reviewMode,
+    status,
+  } = formValue;
+  return {
+    accessMode,
+    bindingMode,
+    chunkOverlap,
+    chunkSize,
+    chunkStrategy,
+    description,
+    domainCode,
+    embeddingProfile,
+    name,
+    rerankProfile,
+    reviewMode,
+    status,
+  };
+}
+
+async function saveMembersOnly() {
+  if (!editing.value) return;
+  if (members.value.some((member) => member.principalId == null)) {
+    message.warning('请填写全部成员的主体 ID（用户 ID 或角色 ID）');
+    return;
+  }
+  saving.value = true;
+  try {
+    await replaceSpaceMembers(editing.value.id, members.value);
+    if (disposed) return;
+    membersSaveFailed.value = false;
+    message.success('空间成员已保存');
+    show.value = false;
+    await Promise.all([store.loadSpaces(true), loadPage()]);
+  } catch {
+    if (!disposed) message.error('成员保存失败，请稍后重试');
+  } finally {
+    if (!disposed) saving.value = false;
+  }
+}
+
 async function save() {
   if (editing.value && !membersLoaded.value) {
     message.warning('空间成员尚未加载成功，请重新打开编辑后重试');
     return;
   }
-  await formRef.value?.validate();
+  // validate() 抛错时直接 return，不让校验异常走到保存流程。
+  try {
+    await formRef.value?.validate();
+  } catch {
+    return;
+  }
   if (form.chunkOverlap >= form.chunkSize) {
     message.warning('分块重叠长度必须小于分块大小');
+    return;
+  }
+  if (
+    editing.value &&
+    members.value.some((member) => member.principalId == null)
+  ) {
+    message.warning('请填写全部成员的主体 ID（用户 ID 或角色 ID）');
     return;
   }
   saving.value = true;
   try {
     const result = editing.value
-      ? await updateSpace(editing.value.id, form)
-      : await createSpace(form);
-    if (editing.value) await replaceSpaceMembers(result.id, members.value);
+      ? await updateSpace(editing.value.id, toUpdatePayload(form))
+      : await createSpace(toCreatePayload(form));
+    if (editing.value) {
+      // 空间与成员是两步写：空间已更新、成员未保存时明确区分，
+      // 不关闭弹窗，允许只重试成员。
+      try {
+        await replaceSpaceMembers(result.id, members.value);
+      } catch {
+        membersSaveFailed.value = true;
+        message.warning('空间已更新，但成员未保存，请重试保存成员');
+        return;
+      }
+    }
     if (disposed) return;
+    membersSaveFailed.value = false;
     message.success(editing.value ? '空间已更新' : '空间已创建');
     show.value = false;
     await Promise.all([store.loadSpaces(true), loadPage()]);
@@ -297,18 +424,28 @@ const columns: DataTableColumns<KnowledgeSpace> = [
           { size: 'small', onClick: () => open(row) },
           { default: () => '编辑' },
         ),
-        h(
-          NButton,
-          { size: 'small', type: 'error', onClick: () => requestRemove(row) },
-          { default: () => '删除' },
-        ),
-      ]),
+        canDeleteSpace.value &&
+          h(
+            NButton,
+            { size: 'small', type: 'error', onClick: () => requestRemove(row) },
+            { default: () => '删除' },
+          ),
+      ].filter(Boolean)),
   },
 ];
 
 onMounted(async () => {
   try {
     await store.loadSpaces();
+    if (disposed) return;
+    // 知识中心“打开空间”带的 ?spaceId= 在此生效：切到指定空间。
+    const querySpaceId = Number(route.query.spaceId);
+    if (
+      querySpaceId &&
+      store.spaces.some((space) => space.id === querySpaceId)
+    ) {
+      await store.switchSpace(querySpaceId);
+    }
     if (!disposed) await loadPage();
   } catch {
     if (!disposed) message.error('加载知识空间失败');
@@ -439,6 +576,15 @@ onUnmounted(() => {
                   ]"
                 />
               </NFormItem>
+              <NFormItem label="空间状态">
+                <NSelect
+                  v-model:value="form.status"
+                  :options="[
+                    { label: '启用', value: 1 },
+                    { label: '停用', value: 0 },
+                  ]"
+                />
+              </NFormItem>
               <NFormItem label="文档知识点关联">
                 <NSelect
                   v-model:value="form.bindingMode"
@@ -515,7 +661,9 @@ onUnmounted(() => {
                 :min="1"
                 class="flex-1"
                 :placeholder="
-                  member.principalType === 'ROLE' ? '角色 ID' : '用户 ID'
+                  member.principalType === 'ROLE'
+                    ? '角色 ID（必填）'
+                    : '用户 ID（必填）'
                 "
               />
               <NSelect
@@ -538,19 +686,31 @@ onUnmounted(() => {
               @click="
                 members.push({
                   principalType: 'USER',
-                  principalId: 1,
+                  principalId: undefined,
                   spaceRole: 'VIEWER',
                 })
               "
             >
               添加成员
             </NButton>
+            <div class="text-xs text-muted-foreground">
+              成员主体 ID 不再默认填 1：请填写真实的用户 ID 或角色 ID
+              （留空无法保存；用户 / 角色选择器尚未接后端用户与角色列表）。
+            </div>
           </div>
         </NTabPane>
       </NTabs>
       <template #footer>
         <div class="flex justify-end gap-2">
           <NButton @click="show = false">取消</NButton>
+          <NButton
+            v-if="membersSaveFailed"
+            type="warning"
+            :loading="saving"
+            @click="saveMembersOnly"
+          >
+            重试保存成员
+          </NButton>
           <NButton
             type="primary"
             :loading="saving"

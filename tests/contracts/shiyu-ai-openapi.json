@@ -11087,6 +11087,33 @@
         },
         "type": "object"
       },
+      "SendVerificationCodeRequest": {
+        "description": "发送邮箱 / 短信验证码请求",
+        "properties": {
+          "captchaCode": {
+            "description": "用户输入的图形验证码",
+            "minLength": 1,
+            "type": "string"
+          },
+          "captchaKey": {
+            "description": "图形验证码Key（从 /captcha 接口获取）",
+            "minLength": 1,
+            "type": "string"
+          },
+          "channel": {
+            "description": "验证码渠道：EMAIL 或 SMS",
+            "enum": ["EMAIL", "SMS"],
+            "type": "string"
+          },
+          "recipient": {
+            "description": "收件人（邮箱地址或手机号）",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": ["captchaCode", "captchaKey", "channel", "recipient"],
+        "type": "object"
+      },
       "ServerSentEventAiRunEvent": {},
       "ServerSentEventMapStringObject": {},
       "SessionResponse": {
@@ -21969,6 +21996,35 @@
           }
         },
         "summary": "Register",
+        "tags": ["Auth"]
+      }
+    },
+    "/api/iam/auth/send-verification-code": {
+      "post": {
+        "operationId": "sendVerificationCode",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendVerificationCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultBoolean"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Send Verification Code",
         "tags": ["Auth"]
       }
     },

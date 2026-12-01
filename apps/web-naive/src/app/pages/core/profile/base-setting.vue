@@ -11,7 +11,7 @@ import { useAccessStore, useUserStore } from '@vben/stores';
 import { parseExtInfo } from '@vben/utils';
 
 import { message } from '#/adapter/naive';
-import { getUserInfoApi } from '#/features/iam';
+import { getUserDetailApi, getUserInfoApi } from '#/features/iam';
 import { getTimezone, getTimezoneOptions, setTimezone } from '#/features/iam';
 import { updateUser } from '#/features/iam';
 import { resetRoutes } from '#/router';
@@ -48,10 +48,14 @@ async function handleUpdateProfile(values: Record<string, any>) {
       message.error('当前租户不可用，请重新登录');
       return;
     }
+    // UserCommand 要求 username / status / tenantId 齐全：只传
+    // nickName / email / tenantId 编不过，用户名与状态沿用当前用户信息。
     await updateUser(Number(userId), {
-      nickName: values.nickName,
       email: values.email,
+      nickName: values.nickName,
+      status: userInfo.status ?? '1',
       tenantId: userStore.currentTenantId,
+      username: userInfo.username,
     });
     message.success('基本信息已更新');
   } catch (error: any) {
@@ -117,7 +121,9 @@ async function switchTimezone() {
 
 onMounted(async () => {
   try {
-    const data = (await getUserInfoApi()) as any;
+    // 这里要原始 UserDetailInfo：角色下拉需要 RoleVO 对象数组
+    // （id / name / code），映射后的 UserInfo.roles 只有字符串。
+    const data = (await getUserDetailApi()) as any;
     userStore.setUserInfo(data);
     profileBaseSettingRef.value.getFormApi().setValues({
       nickName: data.nickName ?? data.realName,

@@ -1,5 +1,8 @@
 <script lang="ts" setup>
-import type { EducationExamApi } from '#/features/education/api';
+import type {
+  EducationAdminExamApi,
+  EducationExamApi,
+} from '#/features/education/api';
 
 import { computed, ref } from 'vue';
 
@@ -9,7 +12,8 @@ import { NButton } from 'naive-ui';
 
 import { useVbenForm } from '#/adapter/form';
 import { message } from '#/adapter/naive';
-import { createExam, updateExam } from '#/features/education/api';
+import { createAdminExam, updateAdminExam } from '#/features/education/api';
+import { getApiErrorMessage } from '#/features/education/model';
 import { $t } from '#/locales';
 
 import { useSchema } from '../data';
@@ -32,15 +36,30 @@ const [Modal, modalApi] = useVbenModal<EducationExamApi.Exam>({
     if (valid) {
       modalApi.lock();
       const data = await formApi.getValues();
+      // The form has no status field; the key stays undefined and is
+      // dropped on the wire, exactly as the old whole-FormValues submit.
+      const command: Omit<EducationAdminExamApi.Exam, 'id'> = {
+        durationMin: data.durationMin,
+        endTime: data.endTime,
+        grade: data.grade,
+        name: data.name,
+        startTime: data.startTime,
+        status: data.status,
+        subjectCode: data.subjectCode,
+        teacherId: data.teacherId,
+        totalScore: data.totalScore,
+        type: data.type,
+      };
       try {
         await (formData.value?.id
-          ? updateExam(formData.value.id, data)
-          : createExam(data));
+          ? updateAdminExam(formData.value.id, command)
+          : createAdminExam(command));
         message.success($t('ui.actionMessage.operationSuccess'));
         modalApi.close();
         emit('success');
       } catch (error) {
         console.error(error);
+        message.error(getApiErrorMessage(error, '保存失败，请重试'));
       } finally {
         modalApi.lock(false);
       }

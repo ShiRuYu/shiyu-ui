@@ -17,11 +17,11 @@ export interface KnowledgeEvaluationRunResult {
   caseCount: number;
   cases: Array<{
     caseId: number;
-    citationAccuracy: number;
+    citationAccuracy?: number;
     expectedDocumentIds: number[];
     question: string;
-    recallAtK: number;
-    reciprocalRank: number;
+    recallAtK?: number;
+    reciprocalRank?: number;
     returnedDocumentIds: number[];
   }>;
   citationAccuracy: number;

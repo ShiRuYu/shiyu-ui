@@ -11,6 +11,18 @@ import { useAuthStore } from '#/store';
 import { generateAccess } from './access';
 
 /**
+ * 安全解码 URL 片段：非法百分号编码（如 %E0%A4%A）会让 decodeURIComponent
+ * 抛 URIError，守卫里未捕获会直接中断本次导航。解码失败时回退默认首页。
+ */
+function safeDecodeURIComponent(value: string) {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return preferences.app.defaultHomePath;
+  }
+}
+
+/**
  * 通用守卫配置
  * @param router
  */
@@ -56,7 +68,7 @@ function setupAccessGuard(router: Router) {
         return true;
       }
       if (to.path === LOGIN_PATH && accessStore.accessToken) {
-        return decodeURIComponent(
+        return safeDecodeURIComponent(
           (to.query?.redirect as string) ||
             userStore.userInfo?.homePath ||
             preferences.app.defaultHomePath,
@@ -102,9 +114,25 @@ function setupAccessGuard(router: Router) {
     }
     // 生成路由表
     // 当前登录用户拥有的角色标识列表
-    const userInfo = userStore.userInfo || (await authStore.fetchUserInfo());
+    // 用户信息拉取失败（如 token 已失效）时直接回登录页：只返回这一次
+    // 重定向，不再继续生成菜单，也不另行 router.push，避免两次导航
+    // 动作与未处理 rejection。先清掉失效 token，否则登录页守卫见
+    // token 仍在会立刻跳回首页，造成登录页/首页来回跳转。
+    let userInfo = userStore.userInfo;
+    if (!userInfo) {
+      try {
+        userInfo = await authStore.fetchUserInfo();
+      } catch (error) {
+        console.error('Failed to fetch user info', error);
+        accessStore.setAccessToken(null);
+        return {
+          path: LOGIN_PATH,
+          replace: true,
+        };
+      }
+    }
     await authStore.refreshTenantInfo();
-    const userRoles = userInfo.roles ?? [];
+    const userRoles = userInfo?.roles ?? [];
 
     // 生成菜单和路由
     let accessibleMenus;
@@ -136,11 +164,11 @@ function setupAccessGuard(router: Router) {
     accessStore.setIsAccessChecked(true);
     const redirectPath = (from.query.redirect ??
       (to.path === preferences.app.defaultHomePath
-        ? userInfo.homePath || preferences.app.defaultHomePath
+        ? userInfo?.homePath || preferences.app.defaultHomePath
         : to.fullPath)) as string;
 
     return {
-      ...router.resolve(decodeURIComponent(redirectPath)),
+      ...router.resolve(safeDecodeURIComponent(redirectPath)),
       replace: true,
     };
   });

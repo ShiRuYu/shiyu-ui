@@ -33,7 +33,7 @@ export type JobStatus =
 export interface KnowledgeSpace {
   accessMode: 'PRIVATE' | 'TENANT';
   bindingMode: 'OPTIONAL' | 'REQUIRED';
-  activeIndexVersion: number;
+  activeIndexVersion?: number;
   chunkOverlap: number;
   chunkSize: number;
   chunkStrategy: string;
@@ -41,7 +41,7 @@ export interface KnowledgeSpace {
   createTime: string;
   domainCode: KnowledgeDomainCode;
   description?: string;
-  difficultyScaleId: number;
+  difficultyScaleId?: number;
   embeddingProfile: string;
   id: number;
   name: string;
@@ -67,50 +67,50 @@ export interface KnowledgeDifficultyScale {
 }
 
 export interface KnowledgeDocument {
-  checksum: string;
+  checksum?: string;
   createTime: string;
-  currentVersionId: number;
+  currentVersionId?: number;
   docType: string;
-  fileSize: number;
+  fileSize?: number;
   id: number;
   lifecycleStatus: LifecycleStatus;
   mimeType: string;
-  objectKey: string;
+  objectKey?: string;
   parseStatus: 'FAILED' | 'PENDING' | 'READY';
-  source: string;
+  source?: string;
   spaceId: number;
   title: string;
   updateTime: string;
 }
 
 export interface IngestionJob {
-  attempts: number;
+  attempts?: number;
   createTime: string;
   documentId?: number;
   errorMessage?: string;
   finishedTime?: string;
   heartbeatTime?: string;
   id: number;
-  jobKey: string;
-  jobType: string;
-  maxAttempts: number;
-  progress: number;
-  spaceId: number;
-  stage: string;
+  jobKey?: string;
+  jobType?: string;
+  maxAttempts?: number;
+  progress?: number;
+  spaceId?: number;
+  stage?: string;
   startedTime?: string;
   status: JobStatus;
   versionId?: number;
 }
 
 export interface HybridHit {
-  bm25Score: number;
+  bm25Score?: number;
   chunkId: number;
   content: string;
   documentId: number;
   highlight?: string;
-  rerankScore: number;
-  rrfScore: number;
-  vectorScore: number;
+  rerankScore?: number;
+  rrfScore?: number;
+  vectorScore?: number;
 }
 
 export interface EmbeddedRuntimeStatus {
@@ -134,7 +134,10 @@ export interface KnowledgeAuditLog {
   id: number;
   resourceId?: number;
   resourceType: string;
-  spaceId: number;
+  spaceId?: number;
+  status?: number;
+  tenantId?: number;
+  updateTime?: string;
 }
 
 export function getSpaces(params: {
@@ -192,12 +195,20 @@ export function getKnowledgeDocument(id: number) {
   return requestClient.get<KnowledgeDocument>(`/api/knowledge/documents/${id}`);
 }
 
+/** 单文件上传上限 200 MB（与后端网页导入的 200 MB 口径一致）。 */
+export const MAX_DOCUMENT_UPLOAD_BYTES = 200 * 1024 * 1024;
+
 export function uploadDocument(
   spaceId: number,
   file: File,
   onProgress?: (percent: number) => void,
   signal?: AbortSignal,
 ) {
+  if (file.size > MAX_DOCUMENT_UPLOAD_BYTES) {
+    return Promise.reject(
+      new Error('文件超过 200 MB 上限，请拆分后重新上传'),
+    );
+  }
   if (file.size > 10 * 1024 * 1024) {
     return uploadDocumentResumable(spaceId, file, onProgress, signal);
   }
@@ -255,17 +266,41 @@ function uploadSessionKey(spaceId: number, file: File) {
   ])}`;
 }
 
+/** 上传会话在本地的保留期：超过即视为过期，不再尝试续传。 */
+const UPLOAD_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+
 function savedUploadSession(key: string) {
+  let raw: null | string = null;
   try {
-    return localStorage.getItem(key);
+    raw = localStorage.getItem(key);
   } catch {
     return null;
   }
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as { savedAt?: number; sessionId?: string };
+    if (typeof parsed.sessionId === 'string') {
+      if (
+        typeof parsed.savedAt === 'number' &&
+        Date.now() - parsed.savedAt > UPLOAD_SESSION_TTL_MS
+      ) {
+        forgetUploadSession(key);
+        return null;
+      }
+      return parsed.sessionId;
+    }
+  } catch {
+    // 兼容旧版只存 sessionId 裸串的记录。
+  }
+  return raw;
 }
 
 function saveUploadSession(key: string, sessionId: string) {
   try {
-    localStorage.setItem(key, sessionId);
+    localStorage.setItem(
+      key,
+      JSON.stringify({ sessionId, savedAt: Date.now() }),
+    );
   } catch {
     // A blocked or full browser store still permits this upload to finish.
   }
@@ -373,6 +408,33 @@ export function cancelResumableUpload(sessionId: string) {
   );
 }
 
+/** 单个分片失败重试 2 次（共 3 次尝试），取消信号会立即中断重试。 */
+async function uploadResumableChunkWithRetry(
+  sessionId: string,
+  index: number,
+  totalChunks: number,
+  chunk: Blob,
+  signal?: AbortSignal,
+) {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    signal?.throwIfAborted();
+    try {
+      return await uploadResumableChunk(
+        sessionId,
+        index,
+        totalChunks,
+        chunk,
+        signal,
+      );
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      lastError = error;
+    }
+  }
+  throw lastError;
+}
+
 export async function uploadDocumentResumable(
   spaceId: number,
   file: File,
@@ -381,6 +443,7 @@ export async function uploadDocumentResumable(
 ) {
   const key = uploadSessionKey(spaceId, file);
   let session: ResumableUploadSession | undefined;
+  let completed = false;
   try {
     signal?.throwIfAborted();
     const previousId = savedUploadSession(key);
@@ -418,7 +481,7 @@ export async function uploadDocumentResumable(
           start,
           Math.min(start + session.chunkSize, file.size),
         );
-        await uploadResumableChunk(
+        await uploadResumableChunkWithRetry(
           session.sessionId,
           index,
           session.totalChunks,
@@ -433,14 +496,22 @@ export async function uploadDocumentResumable(
     signal?.throwIfAborted();
     onProgress?.(99);
     const result = await completeResumableUpload(session.sessionId);
+    completed = true;
     forgetUploadSession(key);
     return result;
   } catch (error) {
     if (signal?.aborted) {
-      const sessionId = session?.sessionId ?? savedUploadSession(key);
-      if (sessionId) {
-        await cancelResumableUpload(sessionId);
-        forgetUploadSession(key);
+      // 已完成的分片会话不再取消；取消请求自身的失败一律吞掉，只抛 AbortError。
+      if (!completed) {
+        const sessionId = session?.sessionId ?? savedUploadSession(key);
+        if (sessionId) {
+          try {
+            await cancelResumableUpload(sessionId);
+          } catch {
+            // 取消失败不掩盖用户的取消操作。
+          }
+          forgetUploadSession(key);
+        }
       }
       throw new DOMException('Upload cancelled', 'AbortError');
     }
@@ -492,19 +563,6 @@ export function retryJob(id: number) {
 
 export function cancelJob(id: number) {
   return requestClient.post(`/api/knowledge/ingestion-jobs/${id}/cancel`);
-}
-
-export function hybridSearch(data: {
-  query: string;
-  rerank?: boolean;
-  spaceId: number;
-  topK?: number;
-}) {
-  return requestClient.post<{
-    hits: HybridHit[];
-    mode: string;
-    spaceId: number;
-  }>('/api/knowledge/search', data);
 }
 
 export function rebuildSpaceIndex(spaceId: number) {

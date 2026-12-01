@@ -53,7 +53,7 @@ describe('model feature transport facades', () => {
   });
 
   it('keeps model commands and platform queries in the model facade', async () => {
-    await createModel({ modelName: 'gpt', platformId: 9, status: 1 } as any);
+    await createModel({ modelName: 'gpt', platformId: 9, status: '1' });
     await setDefaultModel(4);
     await getPlatformPage({ page: 1, pageSize: 10 });
     await getPlatformOptions();
@@ -80,10 +80,10 @@ describe('model feature transport facades', () => {
 
   it('covers update/delete and platform lifecycle commands', async () => {
     await getModelPage({});
-    await updateModel(4, { status: 0 });
+    await updateModel(4, { status: '0' });
     await deleteModel(4);
     await batchDeleteModel([4, 5]);
-    await createPlatform({ code: 'openai', name: 'OpenAI', status: 1 } as any);
+    await createPlatform({ code: 'OPENAI', name: 'OpenAI', status: '1' });
     await updatePlatform(2, { name: 'Updated' });
     await deletePlatform(2);
     await setDefaultPlatform(2);
@@ -101,7 +101,7 @@ describe('model feature transport facades', () => {
     );
     expect(requestMock.put).toHaveBeenCalledWith(
       '/api/model/model-configurations/4',
-      expect.objectContaining({ status: 0 }),
+      expect.objectContaining({ status: '0' }),
     );
     expect(requestMock.delete).toHaveBeenCalledWith(
       '/api/model/model-configurations/4',
@@ -111,7 +111,7 @@ describe('model feature transport facades', () => {
     );
     expect(requestMock.post).toHaveBeenCalledWith(
       '/api/model/platforms',
-      expect.objectContaining({ code: 'openai' }),
+      expect.objectContaining({ code: 'OPENAI' }),
     );
     expect(requestMock.put).toHaveBeenCalledWith(
       '/api/model/platforms/2',

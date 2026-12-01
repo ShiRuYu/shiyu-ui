@@ -7,7 +7,7 @@ import { ref, watch } from 'vue';
 
 import { Background } from '@vue-flow/background';
 import { Controls } from '@vue-flow/controls';
-import { addEdge, MarkerType, VueFlow } from '@vue-flow/core';
+import { MarkerType, VueFlow } from '@vue-flow/core';
 import { MiniMap } from '@vue-flow/minimap';
 import { NButton, NSpace } from 'naive-ui';
 
@@ -37,15 +37,25 @@ const flowNodes = ref<any[]>([]);
 const flowEdges = ref<any[]>([]);
 const connectionMode = ref<'conditional' | 'normal'>('normal');
 
+/** Stable grid slot derived from the node id, so deleting a node never shifts survivors (index-based slots did). */
+function hashPosition(id: string): { x: number; y: number } {
+  let hash = 0;
+  for (let index = 0; index < id.length; index += 1) {
+    hash = (hash * 31 + id.charCodeAt(index)) >>> 0;
+  }
+  const slot = hash % 12;
+  return {
+    x: 80 + (slot % 4) * 230,
+    y: 60 + Math.floor(slot / 4) * 150,
+  };
+}
+
 function syncGraph() {
-  flowNodes.value = props.nodes.map((node, index) => ({
+  flowNodes.value = props.nodes.map((node) => ({
     id: node.id,
     type: 'default',
     label: node.nodeName || node.id,
-    position: props.positions?.[node.id] || {
-      x: 80 + (index % 4) * 230,
-      y: 60 + Math.floor(index / 4) * 150,
-    },
+    position: props.positions?.[node.id] || hashPosition(node.id),
     class:
       node.enabled === false ? 'agent-flow-node-disabled' : 'agent-flow-node',
     data: node,
@@ -100,11 +110,19 @@ function handleConnect(connection: Connection) {
     target: connection.target,
     edgeType: connectionMode.value,
   };
-  if (edge.edgeType === 'normal') {
-    flowEdges.value = addEdge(
-      { ...connection, id: edge.id, markerEnd: MarkerType.ArrowClosed },
-      flowEdges.value,
-    ) as Edge[];
+  // Dedupe before anything is drawn: previously a normal edge was added to
+  // the local canvas first and only then checked by the parent, leaving a
+  // ghost edge behind on duplicates. The parent owns the edge list; the
+  // canvas re-renders from props.
+  if (
+    props.edges.some(
+      (item) =>
+        item.source === edge.source &&
+        item.target === edge.target &&
+        item.edgeType === edge.edgeType,
+    )
+  ) {
+    return;
   }
   emit('connect', edge);
 }

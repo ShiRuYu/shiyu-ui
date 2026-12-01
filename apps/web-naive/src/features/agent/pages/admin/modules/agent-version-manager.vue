@@ -17,6 +17,9 @@ const props = defineProps<{
   selectedInfo: null | VersionInfo;
   statusLabel: (status: number) => string;
   versions: Array<{ label: string; value: number }>;
+  /** Version number the backend reports as currently active. */
+  currentVersion?: string;
+  copyingDraft?: boolean;
 }>();
 
 defineEmits<{
@@ -25,6 +28,7 @@ defineEmits<{
   create: [];
   delete: [];
   publish: [];
+  copyDraft: [];
 }>();
 const selectedVersionId = defineModel<null | number>('selectedVersionId', {
   required: true,
@@ -39,6 +43,24 @@ const newVersionDescription = defineModel<string>('newVersionDescription', {
 
 const canManageSelected = computed(
   () => Boolean(selectedVersionId.value) && !props.readonly,
+);
+const isCurrentVersion = computed(
+  () =>
+    !!props.currentVersion &&
+    props.selectedInfo?.versionNumber === props.currentVersion,
+);
+/** Deleting the currently active version would leave the Agent without an active version. */
+const canDeleteSelected = computed(
+  () => canManageSelected.value && !isCurrentVersion.value,
+);
+const deleteDisabledReason = computed(() =>
+  isCurrentVersion.value
+    ? '当前生效版本不可删除，请先激活其他版本'
+    : '',
+);
+/** Only a published version can be archived; drafts are deleted instead. */
+const canArchiveSelected = computed(
+  () => canManageSelected.value && props.selectedInfo?.status === 1,
 );
 </script>
 
@@ -96,6 +118,14 @@ const canManageSelected = computed(
       <div>
         {{ $t('agent.adminEditVersionPrefix') }}:
         {{ selectedInfo.versionNumber }}
+        <NTag
+          v-if="isCurrentVersion"
+          :bordered="false"
+          size="small"
+          type="success"
+        >
+          当前生效版
+        </NTag>
       </div>
       <div>
         {{ $t('agent.adminEditStatus') }}:
@@ -109,6 +139,14 @@ const canManageSelected = computed(
     </div>
 
     <div v-if="canManageSelected" class="flex flex-wrap gap-2">
+      <NButton
+        v-if="selectedInfo?.status !== 0"
+        size="small"
+        :loading="copyingDraft"
+        @click="$emit('copyDraft')"
+      >
+        复制为草稿
+      </NButton>
       <NButton
         v-if="selectedInfo?.status !== 1"
         size="small"
@@ -126,20 +164,29 @@ const canManageSelected = computed(
         {{ $t('agent.adminEditActivate') }}
       </NButton>
       <NButton
-        v-if="selectedInfo?.status === 1"
+        v-if="canArchiveSelected"
         size="small"
         @click="$emit('archive')"
       >
         {{ $t('agent.adminEditArchive') }}
       </NButton>
+      <span
+        v-else-if="selectedInfo?.status !== 1"
+        class="text-xs text-gray-400"
+      >
+        仅已发布版本可归档，草稿请直接删除
+      </span>
       <NPopconfirm @positive-click="$emit('delete')">
         <template #trigger>
-          <NButton size="small" type="error">
+          <NButton size="small" type="error" :disabled="!canDeleteSelected">
             {{ $t('agent.adminEditDeleteVersion') }}
           </NButton>
         </template>
         {{ $t('agent.adminEditConfirmDeleteVersion') }}
       </NPopconfirm>
+      <span v-if="deleteDisabledReason" class="text-xs text-gray-400">
+        {{ deleteDisabledReason }}
+      </span>
     </div>
   </div>
 </template>

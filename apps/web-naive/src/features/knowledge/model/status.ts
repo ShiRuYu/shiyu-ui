@@ -11,22 +11,62 @@ export const jobStatusOptions = [
   { label: '排队中', value: 'PENDING' },
   { label: '处理中', value: 'RUNNING' },
   { label: '已完成', value: 'SUCCEEDED' },
-  { label: '已完成', value: 'COMPLETED' },
   { label: '失败', value: 'FAILED' },
   { label: '已取消', value: 'CANCELLED' },
 ];
 
-export const relationTypeOptions = [
-  { description: '目标知识依赖当前知识', label: '前置', value: 'PRE' },
+/**
+ * 关系类型元数据的唯一来源，与后端 `RelationType` 枚举一致
+ *（PRE / NEXT / INCLUDE / RELATED / SIMILAR / BELONG）。
+ * 图谱页的本地 `relationTypeMeta` 已删，统一从这里取。
+ */
+export const relationTypeMeta: Record<
+  string,
   {
+    description: string;
+    label: string;
+    tagType: 'default' | 'info' | 'primary' | 'success' | 'warning';
+  }
+> = {
+  PRE: {
+    description: '目标知识依赖当前知识',
+    label: '前置',
+    tagType: 'success',
+  },
+  NEXT: {
     description: '目标知识适合在当前知识之后学习',
     label: '后续',
-    value: 'NEXT',
+    tagType: 'warning',
   },
-  { description: '两个知识点存在横向关联', label: '相关', value: 'RELATED' },
-  { description: '当前知识包含目标知识', label: '包含', value: 'INCLUDE' },
-  { description: '当前知识归属于目标知识', label: '归属', value: 'BELONG' },
-];
+  INCLUDE: {
+    description: '当前知识包含目标知识',
+    label: '包含',
+    tagType: 'primary',
+  },
+  RELATED: {
+    description: '两个知识点存在横向关联',
+    label: '相关',
+    tagType: 'info',
+  },
+  SIMILAR: {
+    description: '两个知识点内容或语义相似',
+    label: '相似',
+    tagType: 'info',
+  },
+  BELONG: {
+    description: '当前知识归属于目标知识',
+    label: '归属',
+    tagType: 'default',
+  },
+};
+
+export const relationTypeOptions = Object.entries(relationTypeMeta).map(
+  ([value, meta]) => ({
+    description: meta.description,
+    label: meta.label,
+    value,
+  }),
+);
 
 const statusLabels: Record<string, string> = {
   ARCHIVED: '已归档',
@@ -46,8 +86,10 @@ const statusLabels: Record<string, string> = {
   READY: '解析完成',
   RELATED: '相关',
   REQUIRED: '必须审核',
+  RETRY_WAIT: '等待重试',
   REVIEWING: '审核中',
   RUNNING: '处理中',
+  SIMILAR: '相似',
   SUCCEEDED: '已完成',
   TENANT: '租户可见',
 };
@@ -80,6 +122,7 @@ const stageLabels: Record<string, string> = {
   INDEXING: '索引写入',
   PARSING: '文档解析',
   PENDING: '等待处理',
+  RETRY_WAIT: '等待重试',
 };
 
 export function getStageLabel(value?: null | string) {

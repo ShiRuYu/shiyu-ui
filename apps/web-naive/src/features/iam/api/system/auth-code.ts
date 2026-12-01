@@ -20,31 +20,52 @@ export namespace AuthCodeApi {
     resource: string;
     action: string;
   }
+
+  /** 权限码创建/更新入参：后端 AuthCodeRequest 只有 code/name 两个字段 */
+  export interface AuthCodeCommand {
+    code: string;
+    name: string;
+  }
+
+  /** 权限码列表查询参数：以后端 AuthCodePageRequest 为准，支持 code/name */
+  export interface AuthCodePageParams {
+    code?: string;
+    name?: string;
+    page?: number;
+    pageSize?: number;
+  }
 }
 
-/** 获取所有权限码 */
-async function getAuthCodeList() {
-  return requestClient.get<AuthCodeApi.AuthCodeItem[]>(
-    '/api/iam/auth-codes/options',
-  );
-}
-
-async function getAuthCodePage(params?: Record<string, any>) {
+async function getAuthCodePage(params: AuthCodeApi.AuthCodePageParams = {}) {
   return requestClient.get<{
     items: AuthCodeApi.AuthCodeItem[];
     total: number;
-  }>('/api/iam/auth-codes', { params });
+  }>(
+    '/api/iam/auth-codes',
+    // 直接发后端真实参数名 pageNum/pageSize，不依赖拦截器改写。
+    {
+      params: {
+        pageNum: params.page ?? 1,
+        pageSize: params.pageSize ?? 10,
+        ...(params.code ? { code: params.code } : {}),
+        ...(params.name ? { name: params.name } : {}),
+      },
+    },
+  );
 }
 
 /** 创建权限码 */
-async function createAuthCode(data: { code: string; name: string }) {
+async function createAuthCode(data: AuthCodeApi.AuthCodeCommand) {
   return requestClient.post('/api/iam/auth-codes', data);
 }
 
-/** 更新权限码 */
+/**
+ * 更新权限码：入参收窄为 {code, name}，后端只认这两个字段，
+ * 发 status 等多余字段会被静默忽略。
+ */
 async function updateAuthCode(
   id: number,
-  data: Partial<AuthCodeApi.AuthCodeItem>,
+  data: Partial<AuthCodeApi.AuthCodeCommand>,
 ) {
   return requestClient.put(`/api/iam/auth-codes/${id}`, data);
 }
@@ -79,7 +100,6 @@ async function replaceRoleAuthCodes(
 export {
   createAuthCode,
   deleteAuthCode,
-  getAuthCodeList,
   getAuthCodeOptions,
   getAuthCodePage,
   getRoleAuthCodes,

@@ -39,10 +39,6 @@ interface AccessState {
    * 登录是否过期
    */
   loginExpired: boolean;
-  /**
-   * 登录 accessToken
-   */
-  refreshToken: AccessToken;
 }
 
 /**
@@ -91,9 +87,6 @@ export const useAccessStore = defineStore('core-access', {
     setLoginExpired(loginExpired: boolean) {
       this.loginExpired = loginExpired;
     },
-    setRefreshToken(token: AccessToken) {
-      this.refreshToken = token;
-    },
     unlockScreen() {
       this.isLockScreen = false;
       this.lockScreenPassword = undefined;
@@ -101,13 +94,10 @@ export const useAccessStore = defineStore('core-access', {
   },
   persist: {
     // 持久化
-    pick: [
-      'accessToken',
-      'refreshToken',
-      'accessCodes',
-      'isLockScreen',
-      'lockScreenPassword',
-    ],
+    // 注意：lockScreenPassword 不进持久化——锁屏密码只保留在内存会话里，
+    // 刷新页面后锁屏状态仍在但密码已失效，用户可通过锁屏页的“返回登录”重新登录；
+    // 旧版曾把 refreshToken 也写进持久化，但后端不签发 refresh token，该字段恒为 null，已删除。
+    pick: ['accessToken', 'accessCodes', 'isLockScreen'],
   },
   state: (): AccessState => ({
     accessCodes: [],
@@ -118,7 +108,6 @@ export const useAccessStore = defineStore('core-access', {
     isLockScreen: false,
     lockScreenPassword: undefined,
     loginExpired: false,
-    refreshToken: null,
   }),
 });
 

@@ -6,6 +6,9 @@ import ts from 'typescript';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const apiRoot = join(root, 'apps/web-naive/src/features');
+// 认证页在 app/pages 里直接调 requestClient，之前只扫 features 导致
+// P0-1/2/3 的错误调用全在检查盲区；把 app/pages 一并纳入扫描范围。
+const pagesRoot = join(root, 'apps/web-naive/src/app/pages');
 const snapshotPath = join(root, 'tests/contracts/shiyu-ai-openapi.json');
 const httpMethods = new Set([
   'delete',
@@ -44,9 +47,21 @@ async function walk(directory) {
   for (const entry of await readdir(directory, { withFileTypes: true })) {
     const path = join(directory, entry.name);
     if (entry.isDirectory()) files.push(...(await walk(path)));
-    else if (extname(entry.name) === '.ts') files.push(path);
+    // .vue 只取 <script> 块参与解析，模板里的字符串不是 API 调用。
+    else if (extname(entry.name) === '.ts' || extname(entry.name) === '.vue')
+      files.push(path);
   }
   return files;
+}
+
+/** 取出 .vue 单文件组件的 <script> 块；.ts 文件原样返回。 */
+function scriptSource(file, source) {
+  if (!file.endsWith('.vue')) return { lineOffset: 0, source };
+  const match = /<script[^>]*>([\s\S]*?)<\/script>/u.exec(source);
+  if (!match) return { lineOffset: 0, source: '' };
+  // 报错行号按原文件行号报，而不是按截出来的 script 块行号报。
+  const lineOffset = source.slice(0, match.index).split('\n').length - 1;
+  return { lineOffset, source: match[1] };
 }
 
 function routeFromExpression(node, sourceFile) {
@@ -113,8 +128,13 @@ function explicitQueryKeys(call) {
 async function collectFrontendCalls() {
   const calls = [];
   const unresolved = [];
-  for (const file of await walk(apiRoot)) {
-    const source = await readFile(file, 'utf8');
+  for (const file of [
+    ...(await walk(apiRoot)),
+    ...(await walk(pagesRoot)),
+  ]) {
+    const raw = await readFile(file, 'utf8');
+    const { lineOffset, source } = scriptSource(file, raw);
+    if (!source.trim()) continue;
     const sourceFile = ts.createSourceFile(
       file,
       source,
@@ -153,7 +173,7 @@ async function collectFrontendCalls() {
           const location = sourceFile.getLineAndCharacterOfPosition(
             node.getStart(sourceFile),
           );
-          const sourceLocation = `${relative(root, file).replaceAll('\\', '/')}:${location.line + 1}`;
+          const sourceLocation = `${relative(root, file).replaceAll('\\', '/')}:${location.line + 1 + lineOffset}`;
           if (route?.startsWith('/'))
             calls.push({
               method,

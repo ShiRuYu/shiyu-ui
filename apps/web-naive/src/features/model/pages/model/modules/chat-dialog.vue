@@ -15,6 +15,7 @@ import {
   NSelect,
   NSpace,
   NSpin,
+  NTag,
 } from 'naive-ui';
 
 import { chat, chatStream, getModelOptions } from '#/features/conversation';
@@ -30,6 +31,7 @@ const selectedModel = ref<string>();
 const streamMode = ref(true);
 const prompt = ref('');
 const response = ref('');
+const stopped = ref(false);
 const loading = ref(false);
 const loadingPlatforms = ref(false);
 const loadingModels = ref(false);
@@ -97,6 +99,7 @@ async function onSend() {
 
   loading.value = true;
   response.value = '';
+  stopped.value = false;
   controller = new AbortController();
   try {
     const requestData: ChatApi.ChatRequest = {
@@ -115,10 +118,16 @@ async function onSend() {
       );
     } else {
       const data = await chat(requestData);
-      response.value = data?.content || $t('ai-tutor.emptyResponse');
+      // chat() never throws for a failed generation: it returns
+      // { success: false, errorMessage } instead, so check success first
+      // and surface the server error instead of "empty response".
+      response.value = data.success
+        ? data.content || $t('ai-tutor.emptyResponse')
+        : data.errorMessage || $t('ai-tutor.emptyResponse');
     }
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') {
+      stopped.value = true;
       response.value ||= $t('ai-tutor.stopped');
     } else {
       const detail = error instanceof Error ? error.message : String(error);
@@ -176,6 +185,9 @@ const [FormModal, modalApi] = useVbenModal<ModelApi.ModelItem>({
             <NRadio :value="true">{{ $t('ai-tutor.streamMode') }}</NRadio>
           </NRadioGroup>
         </div>
+        <small class="mode-hint">
+          两档底层均为流式接口：流式逐字显示，同步等整段返回后一次显示。
+        </small>
         <NInput
           v-model:value="prompt"
           :autosize="{ minRows: 2, maxRows: 6 }"
@@ -209,6 +221,11 @@ const [FormModal, modalApi] = useVbenModal<ModelApi.ModelItem>({
           size="small"
           :title="$t('ai-tutor.reply')"
         >
+          <template #header-extra>
+            <NTag v-if="stopped" type="warning" size="small">
+              {{ $t('ai-tutor.stopped') }}
+            </NTag>
+          </template>
           <pre class="whitespace-pre-wrap font-mono text-sm">{{
             response
           }}</pre>
@@ -219,6 +236,10 @@ const [FormModal, modalApi] = useVbenModal<ModelApi.ModelItem>({
 </template>
 
 <style scoped>
+.mode-hint {
+  color: #64748b;
+}
+
 .model-toolbar {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto;

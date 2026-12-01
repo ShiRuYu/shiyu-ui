@@ -4,6 +4,8 @@ import type { VbenFormSchema } from '#/adapter/form';
 import type { OnActionClickFn } from '#/adapter/vxe-table';
 import type { ModelApi } from '#/features/model';
 
+import { useAccessStore } from '@vben/stores';
+
 import { z } from '#/adapter/form';
 import { getPlatformOptions } from '#/features/model';
 import { $t } from '#/locales';
@@ -69,12 +71,12 @@ export function useSchema(): VbenFormSchema[] {
       componentProps: {
         buttonStyle: 'solid',
         options: [
-          { label: $t('common.normal'), value: 1 },
-          { label: $t('common.disabled'), value: 0 },
+          { label: $t('common.normal'), value: '1' },
+          { label: $t('common.disabled'), value: '0' },
         ],
         optionType: 'button',
       },
-      defaultValue: 1,
+      defaultValue: '1',
       fieldName: 'status',
       label: $t('common.status'),
     },
@@ -104,7 +106,10 @@ export function useSchema(): VbenFormSchema[] {
 export function useColumns(
   onActionClick?: OnActionClickFn<ModelApi.ModelItem>,
 ): VxeTableGridColumns<ModelApi.ModelItem> {
+  const accessStore = useAccessStore();
+  const can = (code: string) => accessStore.accessCodes.includes(code);
   return [
+    { type: 'checkbox', width: 50 },
     { field: 'id', title: 'ID', width: 80 },
     { field: 'platformName', title: $t('system.model.platformId'), width: 120 },
     { field: 'modelName', title: $t('system.model.modelName'), width: 200 },
@@ -123,8 +128,8 @@ export function useColumns(
       cellRender: {
         name: 'CellTag',
         options: [
-          { color: 'success', label: $t('common.normal'), value: 1 },
-          { color: 'error', label: $t('common.disabled'), value: 0 },
+          { color: 'success', label: $t('common.normal'), value: '1' },
+          { color: 'error', label: $t('common.disabled'), value: '0' },
         ],
       },
       field: 'status',
@@ -153,13 +158,19 @@ export function useColumns(
         },
         name: 'CellOperation',
         options: [
-          { code: 'chat', label: $t('system.model.chatAction') },
+          {
+            code: 'chat',
+            label: $t('system.model.chatAction'),
+            // 模型对话没有专用的后端权限码，按模型读权限控制入口。
+            show: () => can('agent:model:list'),
+          },
           {
             code: 'setDefault',
             label: $t('system.model.setDefaultAction'),
+            show: () => can('agent:model:set-default'),
           },
-          'edit',
-          'delete',
+          { code: 'edit', show: () => can('agent:model:edit') },
+          { code: 'delete', show: () => can('agent:model:delete') },
         ],
       },
       field: 'operation',

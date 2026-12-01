@@ -10,6 +10,7 @@ import { NButton } from 'naive-ui';
 import { useVbenForm } from '#/adapter/form';
 import { message } from '#/adapter/naive';
 import { createSubject, updateSubject } from '#/features/education/api';
+import { getApiErrorMessage } from '#/features/education/model';
 import { $t } from '#/locales';
 
 import { useSchema } from '../data';
@@ -32,15 +33,23 @@ const [Modal, modalApi] = useVbenModal<EducationSubjectApi.Subject>({
     if (valid) {
       modalApi.lock();
       const data = await formApi.getValues();
+      const command: Omit<EducationSubjectApi.Subject, 'id'> = {
+        code: data.code,
+        gradeLevel: data.gradeLevel,
+        icon: data.icon,
+        name: data.name,
+        sortOrder: data.sortOrder,
+      };
       try {
         await (formData.value?.id
-          ? updateSubject(formData.value.id, data)
-          : createSubject(data));
+          ? updateSubject(formData.value.id, command)
+          : createSubject(command));
         message.success($t('ui.actionMessage.operationSuccess'));
         modalApi.close();
         emit('success');
       } catch (error) {
         console.error(error);
+        message.error(getApiErrorMessage(error, '保存失败，请重试'));
       } finally {
         modalApi.lock(false);
       }

@@ -11,11 +11,13 @@ import {
 } from 'vue';
 
 import { Background } from '@vue-flow/background';
-import { MarkerType, useVueFlow, VueFlow } from '@vue-flow/core';
+import { MarkerType, VueFlow } from '@vue-flow/core';
 import { MiniMap } from '@vue-flow/minimap';
 
 import '@vue-flow/core/dist/style.css';
 import '@vue-flow/core/dist/theme-default.css';
+
+import KnowledgeGraphToolbar from './knowledge-graph-toolbar.vue';
 
 export interface KnowledgeGraphNode {
   code: string;
@@ -48,7 +50,13 @@ const flowNodes = shallowRef<Node[]>([]);
 const flowEdges = shallowRef<Edge[]>([]);
 const canvasRoot = ref<HTMLElement>();
 const isFullscreen = ref(false);
-const { fitView, zoomIn, zoomOut } = useVueFlow();
+// 已落位的节点坐标按节点 id 保留，只给新节点算位置；
+// 切换中心节点后旧节点复用旧坐标，不再整树重排。
+const nodePositions = new Map<string, { x: number; y: number }>();
+// 上一次做过 fitView 的节点集合；只有节点集合变化时才重新适应画布，
+// 选节点 / 拖拽后不再重置缩放和平移。
+let lastFittedNodeKey = '';
+const fitSignal = ref('');
 const relationLabels: Record<string, string> = {
   BELONG: '归属',
   INCLUDE: '包含',
@@ -75,20 +83,35 @@ function getEdgeLabel(edge: KnowledgeGraphEdge) {
 }
 
 async function syncGraph() {
-  flowNodes.value = props.nodes.map((node, index) => ({
-    id: String(node.id),
-    type: 'default',
-    label: node.name || node.code,
-    position: {
-      x: positionFor(node, index).x,
-      y: positionFor(node, index).y,
-    },
-    class:
-      node.id === props.selectedId
-        ? 'knowledge-graph-node knowledge-graph-node-selected'
-        : 'knowledge-graph-node',
-    data: node,
-  }));
+  const nodeKey = props.nodes
+    .map((node) => node.id)
+    .toSorted((a, b) => a - b)
+    .join(',');
+  flowNodes.value = props.nodes.map((node, index) => {
+    const id = String(node.id);
+    let position = nodePositions.get(id);
+    if (!position) {
+      position = positionFor(node, index);
+      nodePositions.set(id, position);
+    }
+    return {
+      id,
+      type: 'default',
+      label: node.name || node.code,
+      position: { ...position },
+      class:
+        node.id === props.selectedId
+          ? 'knowledge-graph-node knowledge-graph-node-selected'
+          : 'knowledge-graph-node',
+      data: node,
+    };
+  });
+  // 清掉已不在图中的节点坐标，避免旧坐标无限累积。
+  for (const id of [...nodePositions.keys()]) {
+    if (!props.nodes.some((node) => String(node.id) === id)) {
+      nodePositions.delete(id);
+    }
+  }
   flowEdges.value = props.edges.map((edge) => ({
     id: edge.id,
     source: String(edge.source),
@@ -134,10 +157,10 @@ async function syncGraph() {
     };
   });
   await nextTick();
-  try {
-    await fitView({ padding: 0.2 });
-  } catch {
-    // The first immediate watcher can run before Vue Flow is mounted.
+  // 只有节点集合变化时才重新适应画布；选节点 / 拖拽后不重置视图。
+  if (nodeKey !== lastFittedNodeKey) {
+    lastFittedNodeKey = nodeKey;
+    fitSignal.value = nodeKey;
   }
 }
 
@@ -169,6 +192,27 @@ watch(() => [props.nodes, props.edges, props.selectedId], syncGraph, {
 function handleNodeClick({ node }: { node: Node }) {
   const id = Number(node.id);
   if (id) emit('selectNode', id);
+}
+
+/** 用户拖拽后把新坐标写回保留表，下次同步不再弹回旧位置。 */
+function handleNodesChange(
+  changes: Array<{
+    id?: string;
+    position?: { x: number; y: number };
+    type?: string;
+  }>,
+) {
+  for (const change of changes) {
+    if (
+      change.type === 'position' &&
+      change.id &&
+      change.position &&
+      Number.isFinite(change.position.x) &&
+      Number.isFinite(change.position.y)
+    ) {
+      nodePositions.set(change.id, { ...change.position });
+    }
+  }
 }
 
 function handleEdgeClick({ edge }: { edge: Edge }) {
@@ -205,52 +249,6 @@ onBeforeUnmount(() => {
     class="knowledge-graph-canvas relative h-full min-h-[560px] w-full"
     :class="{ 'knowledge-graph-canvas-fullscreen': isFullscreen }"
   >
-    <div
-      class="absolute right-4 top-4 z-10 flex items-center gap-1 rounded-lg border bg-white/95 p-1 shadow-sm dark:bg-slate-900/95"
-      role="toolbar"
-      aria-label="图谱视图工具"
-    >
-      <button
-        class="graph-tool-button"
-        type="button"
-        title="放大"
-        aria-label="放大"
-        data-testid="knowledge-graph-zoom-in"
-        @click="() => zoomIn()"
-      >
-        +
-      </button>
-      <button
-        class="graph-tool-button"
-        type="button"
-        title="缩小"
-        aria-label="缩小"
-        data-testid="knowledge-graph-zoom-out"
-        @click="() => zoomOut()"
-      >
-        −
-      </button>
-      <button
-        class="graph-tool-button graph-tool-button-wide"
-        type="button"
-        title="适应画布"
-        aria-label="适应画布"
-        data-testid="knowledge-graph-fit-view"
-        @click="fitView({ padding: 0.2 })"
-      >
-        适应
-      </button>
-      <button
-        class="graph-tool-button graph-tool-button-wide"
-        type="button"
-        :title="isFullscreen ? '退出全屏' : '全屏'"
-        :aria-label="isFullscreen ? '退出全屏' : '全屏'"
-        data-testid="knowledge-graph-fullscreen"
-        @click="toggleFullscreen"
-      >
-        {{ isFullscreen ? '退出' : '全屏' }}
-      </button>
-    </div>
     <VueFlow
       :edges="flowEdges"
       :nodes="flowNodes"
@@ -260,7 +258,13 @@ onBeforeUnmount(() => {
       fit-view-on-init
       @edge-click="handleEdgeClick"
       @node-click="handleNodeClick"
+      @nodes-change="handleNodesChange"
     >
+      <KnowledgeGraphToolbar
+        :fit-signal="fitSignal"
+        :is-fullscreen="isFullscreen"
+        @toggle-fullscreen="toggleFullscreen"
+      />
       <Background pattern-color="#cbd5e1" :gap="20" />
       <MiniMap pannable zoomable />
     </VueFlow>
@@ -298,27 +302,5 @@ onBeforeUnmount(() => {
 .knowledge-graph-canvas:fullscreen {
   min-height: 100vh;
   background: #fff;
-}
-
-.graph-tool-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 30px;
-  height: 30px;
-  font-size: 14px;
-  font-weight: 600;
-  color: #334155;
-  border-radius: 6px;
-}
-
-.graph-tool-button:hover {
-  color: #0f172a;
-  background: #e2e8f0;
-}
-
-.graph-tool-button-wide {
-  padding: 0 8px;
-  font-size: 12px;
 }
 </style>

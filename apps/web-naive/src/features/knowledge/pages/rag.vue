@@ -90,7 +90,6 @@ onUnmounted(() => {
       { label: '知识空间', value: String(spaceId ?? '未选择') },
       { label: '当前召回', value: String(result?.hits?.length ?? 0) },
       { label: '检索模式', value: result?.mode ?? 'HYBRID' },
-      { label: '索引状态', value: '正常', tone: 'success' },
     ]"
   >
     <KnowledgeSpaceHeader @refresh="resetResults" />
@@ -121,8 +120,9 @@ onUnmounted(() => {
             <strong>文档 {{ hit.documentId }} · 切片 {{ hit.chunkId }}</strong>
             <p class="hit-content">{{ hit.content }}</p>
             <small
-              >RRF: {{ hit.rrfScore }} · Vector: {{ hit.vectorScore }} · BM25:
-              {{ hit.bm25Score }}</small
+              >RRF: {{ hit.rrfScore ?? '-' }} · Vector:
+              {{ hit.vectorScore ?? '-' }} · BM25:
+              {{ hit.bm25Score ?? '-' }}</small
             >
           </NCard>
         </NListItem>

@@ -7,7 +7,7 @@ import type {
   KnowledgeAuditLog,
 } from '#/features/knowledge/api';
 
-import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 
 import { Page } from '@vben/common-ui';
 
@@ -31,8 +31,10 @@ import {
   getEmbeddedRuntimeStatus,
   getKnowledgeAudits,
 } from '#/features/knowledge/api';
+import { usePagedList } from '#/features/knowledge/composables';
 import KnowledgeSpaceHeader from '#/features/knowledge/ui/knowledge-space-header.vue';
 import KnowledgeStatusTag from '#/features/knowledge/ui/knowledge-status-tag.vue';
+import { formatBackendDateTime } from '#/features/knowledge/utils/date';
 import { useKnowledgeStore } from '#/store';
 
 const message = useMessage();
@@ -49,9 +51,9 @@ const verifyResult = ref<{
   valid: boolean;
 }>();
 const audits = ref<KnowledgeAuditLog[]>([]);
-const auditTotal = ref(0);
 const auditLoading = ref(false);
-const auditPagination = reactive({ page: 1, pageSize: 10 });
+const { clampPage: clampAuditPage, pagination: auditPagination, total: auditTotal } =
+  usePagedList();
 let disposed = false;
 let latestRefreshRequest = 0;
 const auditColumns: DataTableColumns<KnowledgeAuditLog> = [
@@ -59,7 +61,7 @@ const auditColumns: DataTableColumns<KnowledgeAuditLog> = [
     key: 'createTime',
     title: '时间',
     width: 180,
-    render: (row) => new Date(row.createTime).toLocaleString(),
+    render: (row) => formatBackendDateTime(row.createTime),
   },
   { key: 'resourceType', title: '资源', width: 120 },
   { key: 'action', title: '操作', width: 140 },
@@ -107,6 +109,11 @@ async function refresh() {
     runtime.value = runtimeStatus;
     audits.value = auditPage.items;
     auditTotal.value = auditPage.total;
+    // 删到页末后不把用户停在空页上。
+    if (clampAuditPage()) {
+      await refresh();
+      return;
+    }
   } catch {
     if (!disposed && requestId === latestRefreshRequest) {
       message.error('系统状态或审计记录加载失败，请稍后重试');
@@ -234,7 +241,12 @@ onUnmounted(() => {
           完整备份包含数据库、上传文件、模型和索引目录。恢复前应在停机窗口中先执行完整性校验。
         </div>
         <div class="mt-5 flex flex-wrap gap-3">
-          <NButton type="primary" :loading="backingUp" @click="requestBackup">
+          <NButton
+            v-access:code="['knowledge:edit']"
+            type="primary"
+            :loading="backingUp"
+            @click="requestBackup"
+          >
             立即创建备份
           </NButton>
           <NButton :disabled="!backup" :loading="verifying" @click="verify">
@@ -250,7 +262,7 @@ onUnmounted(() => {
             {{ backup.fileName }}
           </div>
           <div class="mt-2 text-xs text-muted-foreground">
-            创建于 {{ new Date(backup.createdAt).toLocaleString() }}
+            创建于 {{ formatBackendDateTime(backup.createdAt) }}
           </div>
         </div>
         <NAlert

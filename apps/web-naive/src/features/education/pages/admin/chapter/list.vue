@@ -62,7 +62,8 @@ const [Grid, gridApi] = useVbenVxeGrid({
     proxyConfig: {
       ajax: {
         query: async (_params, formValues) => {
-          const textbookId = formValues?.textbookId || 1;
+          const textbookId = formValues?.textbookId;
+          if (!textbookId) return { items: [], total: 0 };
           const result = await getChaptersByTextbook(textbookId);
           return { items: result, total: result.length };
         },

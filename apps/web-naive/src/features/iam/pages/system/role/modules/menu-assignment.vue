@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import type { TreeOption } from 'naive-ui';
 
-import type { SystemRoleApi } from '#/features/iam/api';
+import type { SystemMenuApi, SystemRoleApi } from '#/features/iam/api';
 
 import { computed, h, ref } from 'vue';
 
@@ -9,16 +9,20 @@ import { useVbenModal } from '@vben/common-ui';
 import { IconifyIcon } from '@vben/icons';
 import { useUserStore } from '@vben/stores';
 
-import { NSpin, NTree } from 'naive-ui';
+import { NAlert, NSpin, NTree } from 'naive-ui';
 
 import { message } from '#/adapter/naive';
+import {
+  flattenMenuTree,
+  getCheckedMenuIdsWithAncestors,
+} from '#/features/iam/composables/use-menu-tree';
 import { getMenuList } from '#/features/iam/api';
 import { getRoleDetail, replaceRoleMenus } from '#/features/iam/api';
 import { $t } from '#/locales';
 
 const userStore = useUserStore();
 const role = ref<SystemRoleApi.SystemRole>();
-const menuTree = ref<any[]>([]);
+const menuTree = ref<SystemMenuApi.SystemMenu[]>([]);
 const checkedMenuIds = ref<number[]>([]);
 const checkedTreeKeys = ref<number[]>([]);
 const loading = ref(false);
@@ -28,58 +32,38 @@ const title = computed(() => {
   return `${$t('system.role.assignMenu')} - ${role.value?.name ?? ''}`;
 });
 
+/** 角色所属租户与当前租户不一致时提示：读写都按角色自身租户走 */
+const tenantMismatch = computed(() => {
+  return (
+    role.value?.tenantId !== undefined &&
+    role.value?.tenantId !== null &&
+    userStore.currentTenantId !== null &&
+    userStore.currentTenantId !== undefined &&
+    role.value.tenantId !== userStore.currentTenantId
+  );
+});
+
 function renderLabel({ option }: { option: TreeOption }) {
-  const icon = (option as any).meta?.icon;
-  const title = (option as any).meta?.title || option.label || option.key;
+  const menu = option as unknown as SystemMenuApi.SystemMenu;
+  const icon = menu.meta?.icon;
+  const label = menu.meta?.title || option.label || option.key;
   return icon
     ? h('span', { class: 'flex items-center gap-1' }, [
         h(IconifyIcon, { icon, class: 'size-4 shrink-0' }),
-        h('span', String(title)),
+        h('span', String(label)),
       ])
-    : h('span', String(title));
+    : h('span', String(label));
 }
 
-interface FlatMenu {
-  id: number;
-  parentId?: number;
-  hasChildren: boolean;
-}
-
-function flattenMenus(menus: any[], parentId?: number): FlatMenu[] {
-  return menus.flatMap((menu) => {
-    const children = menu.children ?? [];
-    return [
-      {
-        id: Number(menu.id),
-        parentId,
-        hasChildren: children.length > 0,
-      },
-      ...flattenMenus(children, Number(menu.id)),
-    ];
-  });
-}
-
-function getCheckedMenuIds(treeKeys: number[]) {
-  const menuMap = new Map(
-    flattenMenus(menuTree.value).map((menu) => [menu.id, menu]),
-  );
-  const checkedIds = new Set<number>();
-
-  for (const id of treeKeys) {
-    let current = menuMap.get(id);
-    while (current) {
-      checkedIds.add(current.id);
-      current = current.parentId ? menuMap.get(current.parentId) : undefined;
-    }
-  }
-
-  return [...checkedIds];
-}
-
+/**
+ * 回显时保留已授的父级菜单 ID（P1-17）：
+ * 树用 check-strategy="all"，已授集合（含父级）直接作为勾选 keys，
+ * 否则仅授了父级的角色打开弹窗会显示未勾选，一确认就被静默清掉授权。
+ */
 function getCheckedTreeKeys(menuIds: number[]) {
-  const checked = new Set(menuIds);
-  return flattenMenus(menuTree.value)
-    .filter((menu) => !menu.hasChildren && checked.has(menu.id))
+  const granted = new Set(menuIds);
+  return flattenMenuTree(menuTree.value)
+    .filter((menu) => granted.has(menu.id))
     .map((menu) => menu.id);
 }
 
@@ -111,8 +95,8 @@ const [Modal, modalApi] = useVbenModal<SystemRoleApi.SystemRole>({
       );
       message.success($t('ui.actionMessage.operationSuccess'));
       modalApi.close();
-    } catch (error) {
-      console.error(error);
+    } catch {
+      // 请求失败由全局错误拦截器统一弹错，不在这里重复弹两遍。
     } finally {
       modalApi.lock(false);
     }
@@ -128,7 +112,10 @@ const [Modal, modalApi] = useVbenModal<SystemRoleApi.SystemRole>({
       if (menuTree.value.length === 0) {
         menuTree.value = Array.isArray(menus) ? menus : [];
       }
-      tenantId.value = userStore.currentTenantId;
+      // 授权读写都按角色自身的租户走，不要用当前登录租户（P1-15）；
+      // 角色本身没有 tenantId 时才回落到当前租户。
+      tenantId.value =
+        data?.tenantId ?? userStore.currentTenantId ?? null;
       if (data?.id) {
         await loadAssignedMenus();
       } else {
@@ -144,6 +131,10 @@ const [Modal, modalApi] = useVbenModal<SystemRoleApi.SystemRole>({
 
 <template>
   <Modal :title="title" class="w-[92vw] max-w-[640px]">
+    <NAlert v-if="tenantMismatch" class="mb-3" type="warning">
+      该角色属于租户 {{ role?.tenantId }}，与当前登录租户不一致；
+      本次授权读取与保存均按角色所属租户处理。
+    </NAlert>
     <NSpin :show="loading">
       <NTree
         :checked-keys="checkedTreeKeys"
@@ -153,14 +144,17 @@ const [Modal, modalApi] = useVbenModal<SystemRoleApi.SystemRole>({
         block-line
         cascade
         checkable
-        check-strategy="child"
+        check-strategy="all"
         key-field="id"
         multiple
         style="max-height: 520px; padding: 4px 0; overflow: auto"
         @update:checked-keys="
           (keys) => {
             checkedTreeKeys = keys.map(Number);
-            checkedMenuIds = getCheckedMenuIds(checkedTreeKeys);
+            checkedMenuIds = getCheckedMenuIdsWithAncestors(
+              menuTree,
+              checkedTreeKeys,
+            );
           }
         "
       />

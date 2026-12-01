@@ -1,13 +1,9 @@
+import type { PageResult } from '../model';
+
 import { requestClient } from '#/shared/api/request';
 
 export namespace EducationResourceApi {
-  export interface PageResult<T> {
-    items: T[];
-    total: number;
-  }
-
   export interface Resource {
-    [key: string]: any;
     id: number;
     name: string;
     type: string;
@@ -22,30 +18,11 @@ export namespace EducationResourceApi {
 }
 
 async function getResourceList(pageNum = 1, pageSize = 10) {
-  return requestClient.get<
-    EducationResourceApi.PageResult<EducationResourceApi.Resource>
-  >('/api/education/resource', {
-    params: { pageNum, pageSize },
-  });
-}
-
-async function getResourceById(id: number) {
-  return requestClient.get<EducationResourceApi.Resource>(
-    `/api/education/resource/${id}`,
-  );
-}
-
-async function getResourceBySubject(subjectCode: string) {
-  return requestClient.get<EducationResourceApi.Resource[]>(
-    '/api/education/resource/subject',
-    { params: { subjectCode } },
-  );
-}
-
-async function getResourceByType(type: string) {
-  return requestClient.get<EducationResourceApi.Resource[]>(
-    '/api/education/resource/type',
-    { params: { type } },
+  return requestClient.get<PageResult<EducationResourceApi.Resource>>(
+    '/api/education/resource',
+    {
+      params: { pageNum, pageSize },
+    },
   );
 }
 
@@ -67,9 +44,6 @@ async function deleteResource(id: number) {
 export {
   createResource,
   deleteResource,
-  getResourceById,
-  getResourceBySubject,
-  getResourceByType,
   getResourceList,
   updateResource,
 };

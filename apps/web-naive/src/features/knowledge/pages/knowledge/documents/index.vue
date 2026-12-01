@@ -39,11 +39,14 @@ import {
 } from 'naive-ui';
 import { storeToRefs } from 'pinia';
 
+import { useAccessStore } from '@vben/stores';
+
 import { dialog } from '#/adapter/naive';
 import {
   deleteDocument,
   getDocuments,
   getDocumentVersions,
+  getKnowledgeDocument,
   getKnowledgeDocumentRelations,
   getKnowledgePoint,
   getKnowledgePointIdsByDocument,
@@ -56,22 +59,39 @@ import {
   transitionDocument,
   uploadDocument,
 } from '#/features/knowledge/api';
+import {
+  useGuardedRequest,
+  usePagedList,
+} from '#/features/knowledge/composables';
 import { lifecycleStatusOptions } from '#/features/knowledge/model/status';
 import KnowledgeEmptyState from '#/features/knowledge/ui/knowledge-empty-state.vue';
 import KnowledgeSpaceHeader from '#/features/knowledge/ui/knowledge-space-header.vue';
 import KnowledgeStatusTag from '#/features/knowledge/ui/knowledge-status-tag.vue';
+import { formatBackendDateTime } from '#/features/knowledge/utils/date';
 import { useKnowledgeStore } from '#/store';
 
 const message = useMessage();
 const router = useRouter();
 const store = useKnowledgeStore();
 const { activeSpaceId } = storeToRefs(store);
+const accessStore = useAccessStore();
+const canEditDocument = computed(() =>
+  accessStore.accessCodes.includes('knowledge:edit'),
+);
+const canDeleteDocument = computed(() =>
+  accessStore.accessCodes.includes('knowledge:document:delete'),
+);
 const rows = ref<KnowledgeDocument[]>([]);
-const total = ref(0);
+const { clampPage, pagination, total } = usePagedList();
 const keyword = ref('');
 const lifecycleStatus = ref<string>();
 const loading = ref(false);
 const loadError = ref('');
+// 三组相互独立的请求各用一个守卫，替代手写的 disposed + latestXxxRequest。
+const loadGuard = useGuardedRequest();
+const detailGuard = useGuardedRequest();
+const pointGuard = useGuardedRequest();
+let disposed = false;
 interface ActiveUpload {
   cancelling: boolean;
   controller: AbortController;
@@ -93,16 +113,12 @@ const documentRelations = ref<
   Array<{ documentId: number; relationType: string }>
 >([]);
 const documentOptions = ref<Array<{ label: string; value: number }>>([]);
+const documentOptionsTruncated = ref(false);
 const urlImportVisible = ref(false);
 const urlImporting = ref(false);
 const importUrl = ref('');
 const importTitle = ref('');
-const pagination = reactive({ page: 1, pageSize: 10 });
 const uploadRef = ref<InstanceType<typeof NUpload>>();
-let disposed = false;
-let latestLoadRequest = 0;
-let latestDetailRequest = 0;
-let latestPointRequest = 0;
 const documentTypeLabels: Record<string, string> = {
   ARTICLE: '文章',
   MANUAL: '手册',
@@ -111,7 +127,7 @@ const documentTypeLabels: Record<string, string> = {
 };
 
 async function load() {
-  const requestId = ++latestLoadRequest;
+  const requestId = loadGuard.nextRequest();
   const spaceId = activeSpaceId.value;
   if (!spaceId) {
     rows.value = [];
@@ -128,14 +144,19 @@ async function load() {
       pageNum: pagination.page,
       pageSize: pagination.pageSize,
     });
-    if (disposed || requestId !== latestLoadRequest) return;
+    if (!loadGuard.isCurrent(requestId)) return;
     rows.value = result.items;
     total.value = result.total;
+    // 删到页末或切空间后不把用户停在空页上。
+    if (clampPage()) {
+      await load();
+      return;
+    }
   } catch {
-    if (disposed || requestId !== latestLoadRequest) return;
+    if (!loadGuard.isCurrent(requestId)) return;
     loadError.value = '文档列表加载失败，请稍后重试';
   } finally {
-    if (!disposed && requestId === latestLoadRequest) loading.value = false;
+    if (loadGuard.isCurrent(requestId)) loading.value = false;
   }
 }
 function search() {
@@ -187,6 +208,8 @@ async function upload({
         } else {
           message.error('取消上传失败，请稍后重试');
         }
+      } else if (error instanceof Error && error.message.includes('200 MB')) {
+        message.error(error.message);
       } else {
         message.error(
           currentFile.size > 10 * 1024 * 1024
@@ -219,9 +242,16 @@ async function action(
   }
 }
 async function showDetail(row: KnowledgeDocument) {
-  const requestId = ++latestDetailRequest;
+  const requestId = detailGuard.nextRequest();
   const spaceId = activeSpaceId.value;
   if (!spaceId) return;
+  // 先清空上一个文档的详情态，避免新文档打开时残留旧数据。
+  versions.value = [];
+  selectedPointIds.value = [];
+  documentRelations.value = [];
+  documentOptions.value = [];
+  documentOptionsTruncated.value = false;
+  pointOptions.value = [];
   selected.value = row;
   drawer.value = true;
   try {
@@ -230,7 +260,7 @@ async function showDetail(row: KnowledgeDocument) {
       getKnowledgePointIdsByDocument(row.id),
       getKnowledgeDocumentRelations(row.id),
     ]);
-    if (disposed || requestId !== latestDetailRequest) return;
+    if (!detailGuard.isCurrent(requestId)) return;
     versions.value = documentVersions;
     selectedPointIds.value = pointIds;
     documentRelations.value = relations.map((item) => ({
@@ -241,19 +271,38 @@ async function showDetail(row: KnowledgeDocument) {
       pageNum: 1,
       pageSize: 100,
     });
-    if (disposed || requestId !== latestDetailRequest) return;
-    documentOptions.value = documentPage.items
+    if (!detailGuard.isCurrent(requestId)) return;
+    const options = documentPage.items
       .filter((item) => item.id !== row.id)
       .map((item) => ({ label: item.title, value: item.id }));
+    // 已关联但不在前 100 条里的文档，按 id 逐个补齐（与 searchPointOptions 同款做法）。
+    const missingIds = documentRelations.value
+      .map((item) => item.documentId)
+      .filter((id) => !options.some((option) => option.value === id));
+    if (missingIds.length > 0) {
+      const missing = await Promise.all(
+        missingIds.map((id) => getKnowledgeDocument(id)),
+      );
+      options.push(
+        ...missing.map((document) => ({
+          label: document.title,
+          value: document.id,
+        })),
+      );
+    }
+    if (!detailGuard.isCurrent(requestId)) return;
+    documentOptions.value = options;
+    documentOptionsTruncated.value =
+      documentPage.total > documentPage.items.length;
     await searchPointOptions('');
   } catch {
-    if (!disposed && requestId === latestDetailRequest) {
+    if (detailGuard.isCurrent(requestId)) {
       message.error('文档详情加载失败，请稍后重试');
     }
   }
 }
 async function searchPointOptions(keyword: string) {
-  const requestId = ++latestPointRequest;
+  const requestId = pointGuard.nextRequest();
   const spaceId = activeSpaceId.value;
   if (!spaceId) return;
   pointOptionsLoading.value = true;
@@ -281,14 +330,14 @@ async function searchPointOptions(keyword: string) {
         })),
       );
     }
-    if (disposed || requestId !== latestPointRequest) return;
+    if (!pointGuard.isCurrent(requestId)) return;
     pointOptions.value = options;
   } catch {
-    if (!disposed && requestId === latestPointRequest) {
+    if (pointGuard.isCurrent(requestId)) {
       message.error('知识点选项加载失败，请稍后重试');
     }
   } finally {
-    if (!disposed && requestId === latestPointRequest) {
+    if (pointGuard.isCurrent(requestId)) {
       pointOptionsLoading.value = false;
     }
   }
@@ -391,8 +440,17 @@ async function preview(row: KnowledgeDocument) {
     const blob = await previewDocument(row.id);
     if (disposed) return;
     const url = URL.createObjectURL(blob);
-    window.open(url, '_blank');
-    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    const win = window.open(url, '_blank', 'noopener');
+    if (!win) {
+      URL.revokeObjectURL(url);
+      message.error('浏览器拦截了预览窗口，请允许弹出窗口后重试');
+      return;
+    }
+    // 新窗口加载完成后再回收 URL；加载失败或窗口未触发 load 时用兜底定时回收。
+    win.addEventListener('load', () => URL.revokeObjectURL(url), {
+      once: true,
+    });
+    window.setTimeout(() => URL.revokeObjectURL(url), 300_000);
   } catch {
     if (!disposed) message.error('文档预览失败，请稍后重试');
   }
@@ -430,7 +488,7 @@ const columns: DataTableColumns<KnowledgeDocument> = [
         h(
           'div',
           { class: 'mt-1 text-xs text-muted-foreground' },
-          `${documentTypeLabels[row.docType] || row.docType} · ${(row.fileSize / 1024).toFixed(1)} KB`,
+          `${documentTypeLabels[row.docType] || row.docType} · ${((row.fileSize ?? 0) / 1024).toFixed(1)} KB`,
         ),
       ]),
   },
@@ -450,7 +508,7 @@ const columns: DataTableColumns<KnowledgeDocument> = [
     key: 'updateTime',
     title: '更新时间',
     width: 180,
-    render: (row) => new Date(row.updateTime).toLocaleString(),
+    render: (row) => formatBackendDateTime(row.updateTime),
   },
   {
     key: 'actions',
@@ -469,12 +527,14 @@ const columns: DataTableColumns<KnowledgeDocument> = [
                 { default: () => '详情' },
               ),
               row.lifecycleStatus === 'DRAFT' &&
+                canEditDocument.value &&
                 h(
                   NButton,
                   { size: 'small', onClick: () => action(row, 'submit') },
                   { default: () => '提交审核' },
                 ),
               row.lifecycleStatus === 'REVIEWING' &&
+                canEditDocument.value &&
                 h(
                   NButton,
                   {
@@ -485,6 +545,7 @@ const columns: DataTableColumns<KnowledgeDocument> = [
                   { default: () => '通过' },
                 ),
               row.lifecycleStatus === 'REVIEWING' &&
+                canEditDocument.value &&
                 h(
                   NButton,
                   { size: 'small', onClick: () => action(row, 'reject') },
@@ -492,22 +553,25 @@ const columns: DataTableColumns<KnowledgeDocument> = [
                 ),
               row.lifecycleStatus !== 'PUBLISHED' &&
                 row.parseStatus === 'READY' &&
+                canEditDocument.value &&
                 h(
                   NButton,
                   { size: 'small', onClick: () => action(row, 'publish') },
                   { default: () => '发布' },
                 ),
               row.lifecycleStatus === 'PUBLISHED' &&
+                canEditDocument.value &&
                 h(
                   NButton,
                   { size: 'small', onClick: () => action(row, 'archive') },
                   { default: () => '归档' },
                 ),
-              h(
-                NButton,
-                { size: 'small', type: 'error', onClick: () => remove(row) },
-                { default: () => '删除' },
-              ),
+              canDeleteDocument.value &&
+                h(
+                  NButton,
+                  { size: 'small', type: 'error', onClick: () => remove(row) },
+                  { default: () => '删除' },
+                ),
             ].filter(Boolean),
         },
       ),
@@ -529,9 +593,9 @@ onMounted(async () => {
 
 onUnmounted(() => {
   disposed = true;
-  latestLoadRequest += 1;
-  latestDetailRequest += 1;
-  latestPointRequest += 1;
+  loadGuard.dispose();
+  detailGuard.dispose();
+  pointGuard.dispose();
 });
 </script>
 
@@ -570,7 +634,7 @@ onUnmounted(() => {
           <NButton @click="search">查询</NButton>
         </div>
         <div class="flex gap-2">
-          <NButton @click="router.push('/knowledge-center/spaces')">
+          <NButton @click="router.push('/knowledge-center/index')">
             查看处理任务
           </NButton>
           <NButton :disabled="!activeSpaceId" @click="urlImportVisible = true">
@@ -704,15 +768,7 @@ onUnmounted(() => {
                 </div>
                 <div>
                   <span class="text-muted-foreground">类型：</span
-                  >{{ selected.mimeType }}
-                </div>
-                <div>
-                  <span class="text-muted-foreground">存储位置：</span
-                  ><span class="break-all">{{ selected.objectKey }}</span>
-                </div>
-                <div>
-                  <span class="text-muted-foreground">校验值：</span
-                  ><span class="break-all">{{ selected.checksum }}</span>
+                  >{{ selected.mimeType || '-' }}
                 </div>
                 <NButton class="mt-2" @click="preview(selected)">
                   预览文档
@@ -727,9 +783,12 @@ onUnmounted(() => {
                   class="flex items-center justify-between gap-3 py-3"
                 >
                   <div>
-                    <b>v{{ version.versionNo }} · {{ version.title }}</b>
+                    <b
+                      >v{{ version.versionNo ?? '-' }} ·
+                      {{ version.title || '未命名版本' }}</b
+                    >
                     <div class="mt-1 flex gap-2">
-                      <NTag size="small">{{ version.mimeType }}</NTag
+                      <NTag size="small">{{ version.mimeType || '-' }}</NTag
                       ><KnowledgeStatusTag :value="version.parseStatus" />
                     </div>
                   </div>
@@ -810,6 +869,13 @@ onUnmounted(() => {
                   placeholder="选择关联文档"
                   @update:value="updateDocumentSelection"
                 />
+                <div
+                  v-if="documentOptionsTruncated"
+                  class="text-xs text-warning"
+                >
+                  文档超过 100 条，仅展示前 100 条；已关联的文档会按 ID
+                  补齐显示。
+                </div>
                 <NButton
                   type="primary"
                   :loading="relationSaving"

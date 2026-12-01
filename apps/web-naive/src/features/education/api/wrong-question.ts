@@ -2,20 +2,17 @@ import { requestClient } from '#/shared/api/request';
 
 export namespace EducationWrongQuestionApi {
   export interface WrongQuestion {
-    [key: string]: any;
     id: number;
     studentId: number;
     questionId: number;
+    /** 题目内容（后端联表返回） */
+    questionTitle?: string;
     knowledgeId: number;
     studentAnswer: string;
+    /** 正确答案（后端联表返回） */
+    correctAnswer?: string;
     correctTimes: number;
   }
-}
-
-async function getWrongQuestionById(id: number) {
-  return requestClient.get<EducationWrongQuestionApi.WrongQuestion>(
-    `/api/education/wrong-question/${id}`,
-  );
 }
 
 async function getWrongQuestionsByStudent(studentId: number) {
@@ -45,7 +42,6 @@ async function deleteWrongQuestion(id: number) {
 export {
   createWrongQuestion,
   deleteWrongQuestion,
-  getWrongQuestionById,
   getWrongQuestionsByStudent,
   updateWrongQuestion,
 };

@@ -2,6 +2,8 @@ import type { Recordable } from '@vben/types';
 
 import { requestClient } from '#/shared/api/request';
 
+import type { PageResult } from './page-result';
+
 export namespace PlatformApi {
   export interface PlatformOption {
     code: string;
@@ -10,7 +12,6 @@ export namespace PlatformApi {
   }
 
   export interface PlatformItem {
-    [key: string]: any;
     apiKey?: string;
     clearApiKey?: boolean;
     adapterType?: 'OLLAMA' | 'OPENAI_COMPATIBLE';
@@ -24,19 +25,15 @@ export namespace PlatformApi {
     maxTokens?: number;
     name: string;
     remark?: string;
-    status: number;
+    /** 后端线格式为字符串 "1" / "0"。 */
+    status: string;
     temperature?: number;
-  }
-
-  export interface PageResult<T> {
-    items: T[];
-    total: number;
   }
 }
 
 async function getPlatformPage(params?: Recordable<any>) {
   const { page = 1, pageSize = 10, ...rest } = params || {};
-  return requestClient.get<PlatformApi.PageResult<PlatformApi.PlatformItem>>(
+  return requestClient.get<PageResult<PlatformApi.PlatformItem>>(
     '/api/model/platforms',
     { params: { pageNo: page, pageSize, ...rest } },
   );

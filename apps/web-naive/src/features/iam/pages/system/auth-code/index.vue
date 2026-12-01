@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import type { DataTableColumns } from 'naive-ui';
 
+import type { AuthCodeModuleGroup } from '#/features/iam/composables/use-auth-code-groups';
 import type { AuthCodeApi } from '#/features/iam/api';
 
 import { computed, h, shallowRef } from 'vue';
@@ -17,25 +18,19 @@ import {
   NEmpty,
   NInput,
   NPagination,
+  NPopconfirm,
   NSpin,
   NTag,
 } from 'naive-ui';
 
 import { message } from '#/adapter/naive';
+import { groupAuthCodesByModule } from '#/features/iam/composables/use-auth-code-groups';
 import { deleteAuthCode, getAuthCodePage } from '#/features/iam/api';
 import { $t } from '#/locales';
 
 import Form from './modules/form.vue';
 
-interface ResourceGroup {
-  resource: string;
-  children: AuthCodeApi.AuthCodeItem[];
-}
-
-interface ModuleGroup {
-  module: string;
-  resources: ResourceGroup[];
-}
+type ModuleGroup = AuthCodeModuleGroup<AuthCodeApi.AuthCodeItem>;
 
 const codes = shallowRef<AuthCodeApi.AuthCodeItem[]>([]);
 const keyword = shallowRef('');
@@ -62,13 +57,19 @@ function onCreate() {
 function refreshGrid() {
   loading.value = true;
   getAuthCodePage({
-    pageNum: pageNo.value,
+    // 分页参数名以请求拦截器为准：这里传 page，拦截器统一改写为 pageNum。
+    page: pageNo.value,
     pageSize: pageSize.value,
+    // 关键词搜索只按 code 走服务端过滤（后端 AuthCodePageRequest 支持 code/name，
+    // 单个输入框同时传两者会变成 AND，改窄搜索范围，故只传 code）。
     code: keyword.value.trim() || undefined,
   })
     .then((data) => {
       codes.value = data.items ?? [];
       total.value = data.total ?? 0;
+    })
+    .catch((error) => {
+      message.error(error?.message ?? '权限码列表加载失败，请稍后重试');
     })
     .finally(() => {
       loading.value = false;
@@ -84,31 +85,20 @@ function onDelete(row: AuthCodeApi.AuthCodeItem) {
       message.success($t('ui.actionMessage.deleteSuccess', [row.name]));
       refreshGrid();
     })
+    .catch((error) => {
+      message.error(error?.message ?? '删除失败，请稍后重试');
+    })
     .finally(() => hideLoading.destroy());
 }
 
-const filteredCodes = computed(() => {
-  return codes.value;
-});
-
-const groups = computed<ModuleGroup[]>(() => {
-  const modules = new Map<string, Map<string, AuthCodeApi.AuthCodeItem[]>>();
-  filteredCodes.value.forEach((item) => {
-    const resources = modules.get(item.module) ?? new Map();
-    const resource = item.resource || '-';
-    const items = resources.get(resource) ?? [];
-    items.push(item);
-    resources.set(resource, items);
-    modules.set(item.module, resources);
-  });
-  return [...modules.entries()].map(([module, resources]) => ({
-    module,
-    resources: [...resources.entries()].map(([resource, children]) => ({
-      resource,
-      children,
-    })),
-  }));
-});
+/**
+ * 分组直接按当前页数据算：服务端分页只返回当前页的权限码，
+ * 同一模块/资源的权限码可能分散在不同页，这里只展示本页内的分组；
+ * 要看全量分组需服务端返回全量（或调 /options 全量接口再分组）。
+ */
+const groups = computed<ModuleGroup[]>(() =>
+  groupAuthCodesByModule(codes.value),
+);
 
 function columns(): DataTableColumns<AuthCodeApi.AuthCodeItem> {
   return [
@@ -134,9 +124,17 @@ function columns(): DataTableColumns<AuthCodeApi.AuthCodeItem> {
           ...(can('system:auth-code:delete')
             ? [
                 h(
-                  NButton,
-                  { text: true, type: 'error', onClick: () => onDelete(row) },
-                  { default: () => $t('common.delete') },
+                  NPopconfirm,
+                  { onPositiveClick: () => onDelete(row) },
+                  {
+                    default: () => $t('ui.actionMessage.deleteConfirm'),
+                    trigger: () =>
+                      h(
+                        NButton,
+                        { text: true, type: 'error' },
+                        { default: () => $t('common.delete') },
+                      ),
+                  },
                 ),
               ]
             : []),

@@ -38,6 +38,17 @@ onMounted(async () => {
     sessionStorage.getItem(storageKey) ?? crypto.randomUUID();
   sessionStorage.setItem(storageKey, submissionKey.value);
   answer.value = sessionStorage.getItem(`${storageKey}:answer`);
+  // 刷新后恢复上次提交结果（已提交态 + 上次判题反馈）
+  const storedFeedback = sessionStorage.getItem(`${storageKey}:feedback`);
+  if (storedFeedback) {
+    try {
+      feedback.value = JSON.parse(
+        storedFeedback,
+      ) as EducationQuestionApi.PracticeSubmission;
+    } catch {
+      sessionStorage.removeItem(`${storageKey}:feedback`);
+    }
+  }
   loading.value = true;
   try {
     question.value = await getPracticeQuestion(id);
@@ -62,9 +73,11 @@ async function check() {
       answer.value,
       submissionKey.value,
     );
-    sessionStorage.removeItem(`practice-submission:${question.value.id}`);
-    sessionStorage.removeItem(
-      `practice-submission:${question.value.id}:answer`,
+    // 保留 submissionKey 与答案，并把判题反馈也写进 sessionStorage：
+    // 刷新后沿用同一 submissionKey（后端幂等），恢复“已提交”态展示上次结果。
+    sessionStorage.setItem(
+      `practice-submission:${question.value.id}:feedback`,
+      JSON.stringify(feedback.value),
     );
   } catch (error) {
     console.error(error);

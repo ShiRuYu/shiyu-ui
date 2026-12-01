@@ -41,23 +41,30 @@ const [Modal, modalApi] = useVbenModal<DictApi.DictItem>({
     if (valid) {
       modalApi.lock();
       const data = await formApi.getValues();
+      const submitData: Omit<DictApi.DictItem, 'id'> = {
+        dictLabel: data.dictLabel,
+        dictSort: data.dictSort,
+        dictType: data.dictType,
+        dictValue: data.dictValue,
+        remark: data.remark,
+        status: data.status,
+      };
+      if (submitData.status !== undefined) {
+        submitData.status = String(submitData.status);
+      }
       try {
-        const submitData = { ...data };
-        if (submitData.status !== undefined) {
-          submitData.status = String(submitData.status);
-        }
         await (formData.value?.id
           ? updateDict(formData.value.id, submitData)
           : createDict(submitData));
         message.success(
           formData.value?.id
-            ? $t('ui.actionMessage.operationSuccess')
-            : $t('ui.actionMessage.operationSuccess'),
+            ? $t('ui.actionMessage.editSuccess', [$t('system.dict.name')])
+            : $t('ui.actionMessage.createSuccess', [$t('system.dict.name')]),
         );
         modalApi.close();
         emit('success');
-      } catch (error) {
-        console.error(error);
+      } catch {
+        // 请求失败由全局错误拦截器统一弹错，不在这里重复弹两遍。
       } finally {
         modalApi.lock(false);
       }

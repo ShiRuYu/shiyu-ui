@@ -45,6 +45,7 @@ function onDelete(row: DictApi.DictItem) {
     })
     .catch(() => {
       hideLoading.destroy();
+      // 请求失败由全局错误拦截器统一弹错，不在这里重复弹两遍。
     });
 }
 
@@ -83,8 +84,8 @@ function onActionClick({ code, row }: OnActionClickParams<DictApi.DictItem>) {
   }
 }
 
-function onSelectChange(data: { records: any[] }) {
-  selectedIds.value = data.records.map((r: any) => r.id);
+function onSelectChange(data: { records: DictApi.DictItem[] }) {
+  selectedIds.value = data.records.map((row) => row.id);
 }
 
 const [Grid, gridApi] = useVbenVxeGrid({
@@ -105,16 +106,12 @@ const [Grid, gridApi] = useVbenVxeGrid({
     minHeight: 300,
     proxyConfig: {
       ajax: {
-        query: async (params, formValues) => {
-          const search = Object.fromEntries(
-            Object.entries(formValues || {}).filter(
-              ([, v]) => v !== '' && v !== null && v !== undefined,
-            ),
-          );
+        // 后端 DictPageRequest 除分页外无任何过滤字段，只传 page/pageSize；
+        // 分页参数名以请求拦截器为准，拦截器统一把 page 改写为 pageNum。
+        query: async (params) => {
           return await getDictPage({
             page: params.page?.currentPage || 1,
             pageSize: params.page?.pageSize || 10,
-            ...search,
           });
         },
       },
@@ -141,7 +138,11 @@ function refreshGrid() {
       <template #toolbar-tools>
         <NPopconfirm @positive-click="onBatchDelete">
           <template #trigger>
-            <NButton type="error" :disabled="selectedIds.length === 0">
+            <NButton
+              type="error"
+              :disabled="selectedIds.length === 0"
+              v-access:code="['system:dict:delete']"
+            >
               {{ $t('system.dict.batchDelete') }}
             </NButton>
           </template>

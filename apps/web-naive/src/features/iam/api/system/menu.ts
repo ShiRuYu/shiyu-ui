@@ -3,21 +3,10 @@ import type { Recordable } from '@vben/types';
 import { requestClient } from '#/shared/api/request';
 
 export namespace SystemMenuApi {
-  /** 徽标颜色集合 */
-  export const BadgeVariants = [
-    'default',
-    'destructive',
-    'primary',
-    'success',
-    'warning',
-  ] as const;
-  /** 徽标类型集合 */
-  export const BadgeTypes = ['dot', 'normal'] as const;
   /** 菜单类型集合 */
   export const MenuTypes = ['catalog', 'menu', 'embedded', 'link'] as const;
   /** 系统菜单 */
   export interface SystemMenu {
-    [key: string]: any;
     /** 菜单编码 */
     code?: string;
     /** 子级 */
@@ -32,49 +21,19 @@ export namespace SystemMenuApi {
     layout?: string;
     /** 请求方法 */
     method?: string;
-    /** 菜单元数据 */
+    /**
+     * 菜单元数据（仅前端展示用，由 normalize 从后端字段派生，
+     * 后端 MenuVO/MenuRequest 没有 meta 字段，不参与提交）。
+     * title 恒等于 name，icon/keepAlive/order 对应后端同名字段。
+     */
     meta?: {
-      /** 激活时显示的图标 */
-      activeIcon?: string;
-      /** 作为路由时,需要激活的菜单的Path */
-      activePath?: string;
-      /** 固定在标签栏 */
-      affixTab?: boolean;
-      /** 在标签栏固定的顺序 */
-      affixTabOrder?: number;
-      /** 徽标内容(当徽标类型为normal时有效) */
-      badge?: string;
-      /** 徽标类型 */
-      badgeType?: (typeof BadgeTypes)[number];
-      /** 徽标颜色 */
-      badgeVariants?: (typeof BadgeVariants)[number];
-      /** 在菜单中隐藏下级 */
-      hideChildrenInMenu?: boolean;
-      /** 在面包屑中隐藏 */
-      hideInBreadcrumb?: boolean;
-      /** 在菜单中隐藏 */
-      hideInMenu?: boolean;
-      /** 在标签栏中隐藏 */
-      hideInTab?: boolean;
       /** 菜单图标 */
       icon?: string;
-      /** 内嵌Iframe的URL */
-      iframeSrc?: string;
       /** 是否缓存页面 */
       keepAlive?: boolean;
-      /** 外链页面的URL */
-      link?: string;
-      /** 同一个路由最大打开的标签数 */
-      maxNumOfOpenTab?: number;
-      /** 无需基础布局 */
-      noBasicLayout?: boolean;
-      /** 是否在新窗口打开 */
-      openInNewWindow?: boolean;
       /** 菜单排序 */
       order?: number;
-      /** 额外的路由参数 */
-      query?: Recordable<any>;
-      /** 菜单标题 */
+      /** 菜单标题（恒等于 name） */
       title?: string;
     };
     /** 菜单名称 */
@@ -89,10 +48,29 @@ export namespace SystemMenuApi {
     redirect?: string;
     /** 是否显示 */
     show?: boolean;
-    /** 菜单状态 */
+    /** 菜单状态：VO 是 Integer，读取侧用 number */
     status: number;
     /** 菜单类型 */
     type: (typeof MenuTypes)[number];
+  }
+
+  /**
+   * 菜单创建/更新入参（与后端 MenuRequest 对齐）：
+   * status 入参是 String（'1'/'0'），name 以菜单名称为准，
+   * meta 不进提交（toMenuRequest 会把它丢掉，表单也不再提供无法持久化的 meta 项）。
+   */
+  export type MenuCommand = Omit<
+    SystemMenu,
+    'children' | 'id' | 'status'
+  > & {
+    status?: string;
+  };
+
+  /** 菜单列表客户端过滤条件（菜单页是整树加载后前端过滤） */
+  export interface MenuListFilter {
+    code?: string;
+    name?: string;
+    type?: string;
   }
 }
 
@@ -152,7 +130,7 @@ async function getMenuList() {
  */
 function filterMenuTree(
   nodes: SystemMenuApi.SystemMenu[],
-  params?: Recordable<any>,
+  params?: SystemMenuApi.MenuListFilter,
 ): SystemMenuApi.SystemMenu[] {
   const name = String(params?.name ?? '')
     .trim()
@@ -185,39 +163,13 @@ function countMenuTree(nodes: SystemMenuApi.SystemMenu[]): number {
   );
 }
 
-async function getMenuListForGrid(params?: Recordable<any>) {
+async function getMenuListForGrid(params?: SystemMenuApi.MenuListFilter) {
   const data = await getMenuList();
   const list = Array.isArray(data) ? data : [];
+  const filtered = filterMenuTree(list, params);
   return {
-    items: filterMenuTree(list, params),
-    total: countMenuTree(list),
-  };
-}
-
-async function getMenuPage(params?: Recordable<any>) {
-  const data = await requestClient.get<{
-    items: Recordable<any>[];
-    total: number;
-  }>('/api/iam/menus', { params });
-  const normalize = (item: Recordable<any>): SystemMenuApi.SystemMenu => ({
-    ...item,
-    id: Number(item.id),
-    name: String(item.name ?? ''),
-    path: String(item.path ?? ''),
-    status: Number(item.status ?? 0),
-    type: String(
-      item.type || 'MENU',
-    ).toLowerCase() as SystemMenuApi.SystemMenu['type'],
-    meta: {
-      icon: item.icon,
-      keepAlive: item.keepAlive,
-      order: item.order,
-      title: item.name,
-    },
-  });
-  return {
-    items: (data.items ?? []).map((item) => normalize(item)),
-    total: data.total ?? 0,
+    items: filtered,
+    total: countMenuTree(filtered),
   };
 }
 
@@ -225,9 +177,7 @@ async function getMenuPage(params?: Recordable<any>) {
  * 创建菜单
  * @param data 菜单数据
  */
-async function createMenu(
-  data: Omit<SystemMenuApi.SystemMenu, 'children' | 'id'>,
-) {
+async function createMenu(data: SystemMenuApi.MenuCommand) {
   return requestClient.post('/api/iam/menus', toMenuRequest(data));
 }
 
@@ -237,10 +187,7 @@ async function createMenu(
  * @param id 菜单 ID
  * @param data 菜单数据
  */
-async function updateMenu(
-  id: number,
-  data: Omit<SystemMenuApi.SystemMenu, 'children' | 'id'>,
-) {
+async function updateMenu(id: number, data: SystemMenuApi.MenuCommand) {
   return requestClient.put(`/api/iam/menus/${id}`, toMenuRequest(data));
 }
 
@@ -249,10 +196,39 @@ function toMenuRequest(data: Recordable<any>) {
     ...data,
     icon: data.meta?.icon ?? data.icon,
     keepAlive: data.meta?.keepAlive ?? data.keepAlive,
-    name: data.meta?.title || data.name,
+    // 名称只以 name 为准：meta.title 不进表单，由 normalize 从 name 派生，
+    // 避免“只改名称不改标题时提交仍用旧标题”的静默覆盖。
+    name: data.name,
+    // 后端 MenuRequest.status 是 String
+    status:
+      data.status === undefined || data.status === null
+        ? undefined
+        : String(data.status),
     type: String(data.type || 'MENU').toUpperCase(),
     meta: undefined,
   };
+}
+
+/**
+ * 校验菜单名称是否已存在（后端 GET /api/iam/menus/name-exists）
+ * @param name 菜单名称
+ * @param id 排除自身的菜单 ID（编辑时传）
+ */
+async function isMenuNameExists(name: string, id?: number) {
+  return requestClient.get<boolean>('/api/iam/menus/name-exists', {
+    params: { id, name },
+  });
+}
+
+/**
+ * 校验菜单路径是否已存在（后端 GET /api/iam/menus/path-exists）
+ * @param path 路由路径
+ * @param id 排除自身的菜单 ID（编辑时传）
+ */
+async function isMenuPathExists(path: string, id?: number) {
+  return requestClient.get<boolean>('/api/iam/menus/path-exists', {
+    params: { id, path },
+  });
 }
 
 /**
@@ -269,7 +245,8 @@ export {
   getMenuChildren,
   getMenuList,
   getMenuListForGrid,
-  getMenuPage,
   getMenuRoots,
+  isMenuNameExists,
+  isMenuPathExists,
   updateMenu,
 };

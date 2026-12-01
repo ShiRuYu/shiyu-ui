@@ -68,9 +68,12 @@ const [Grid, gridApi] = useVbenVxeGrid({
         query: async ({ page }, formValues) => {
           const subjectCode = formValues?.subjectCode || null;
           if (subjectCode) {
+            const grade = formValues?.grade
+              ? Number(formValues.grade)
+              : undefined;
             const result = await getQuestionBySubjectGrade(
               subjectCode,
-              formValues?.grade || 0,
+              grade,
             );
             return { items: result, total: result.length };
           }

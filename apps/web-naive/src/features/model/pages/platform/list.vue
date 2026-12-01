@@ -22,6 +22,7 @@ import { $t } from '#/locales';
 
 import { useColumns, useGridFormSchema } from './data';
 import Form from './modules/form.vue';
+import { deleteGridRow, normalizeGridQuery } from '../shared';
 
 const [FormModal, formModalApi] = useVbenModal({
   connectedComponent: Form,
@@ -37,19 +38,13 @@ function onCreate() {
 }
 
 function onDelete(row: PlatformApi.PlatformItem) {
-  const hideLoading = message.loading($t('agent.platformDeleting'), {
-    duration: 0,
+  void deleteGridRow({
+    deleteFn: deletePlatform,
+    deletingMessage: $t('agent.platformDeleting'),
+    id: row.id,
+    name: row.name,
+    refresh: refreshGrid,
   });
-  deletePlatform(row.id)
-    .then(() => {
-      message.success($t('ui.actionMessage.deleteSuccess', [row.name]));
-      refreshGrid();
-      hideLoading.destroy();
-    })
-    .catch(() => {
-      message.error($t('ui.actionMessage.deleteFailed'));
-      hideLoading.destroy();
-    });
 }
 
 async function onReload() {
@@ -105,16 +100,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
     proxyConfig: {
       ajax: {
         query: async (params, formValues) => {
-          const search = Object.fromEntries(
-            Object.entries(formValues || {}).filter(
-              ([, v]) => v !== '' && v !== null && v !== undefined,
-            ),
-          );
-          return await getPlatformPage({
-            page: params.page?.currentPage || 1,
-            pageSize: params.page?.pageSize || 10,
-            ...search,
-          });
+          return await getPlatformPage(normalizeGridQuery(params, formValues));
         },
       },
     },
@@ -138,7 +124,12 @@ function refreshGrid() {
     <FormModal @success="refreshGrid" />
     <Grid :table-title="$t('system.platform.list')">
       <template #toolbar-tools>
-        <NButton type="info" class="mr-2" @click="onReload">
+        <NButton
+          type="info"
+          class="mr-2"
+          @click="onReload"
+          v-access:code="['agent:platform:edit']"
+        >
           {{ $t('system.platform.reload') }}
         </NButton>
         <NButton

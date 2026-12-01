@@ -11,19 +11,26 @@ import { $t } from '#/locales';
 export function useGridFormSchema(): VbenFormSchema[] {
   return [
     {
-      component: 'Input',
-      fieldName: 'code',
-      label: $t('education.question.code'),
-    },
-    {
-      component: 'Input',
-      fieldName: 'title',
-      label: $t('education.question.questionTitle'),
-    },
-    {
-      component: 'Input',
+      component: 'ApiSelect',
+      componentProps: {
+        allowClear: true,
+        api: getSubjectOptions,
+        class: 'w-full',
+        labelField: 'name',
+        valueField: 'code',
+      },
       fieldName: 'subjectCode',
       label: $t('education.question.subjectCode'),
+    },
+    {
+      component: 'InputNumber',
+      componentProps: {
+        clearable: true,
+        class: 'w-full',
+        min: 1,
+      },
+      fieldName: 'grade',
+      label: $t('education.course.grade'),
     },
   ];
 }
@@ -131,9 +138,37 @@ export function useSchema(): VbenFormSchema[] {
     },
     {
       component: 'Input',
-      componentProps: { type: 'textarea', rows: 3 },
+      componentProps: {
+        type: 'textarea',
+        rows: 3,
+        placeholder: '["A. …", "B. …", "C. …", "D. …"]',
+      },
       fieldName: 'options',
       label: $t('education.question.options'),
+      rules: z
+        .string()
+        .optional()
+        .refine(
+          (value) => {
+            const text = (value || '').trim();
+            if (!text) return true;
+            try {
+              const parsed: unknown = JSON.parse(text);
+              return (
+                Array.isArray(parsed) &&
+                parsed.length >= 2 &&
+                parsed.length <= 26 &&
+                parsed.every(
+                  (item) =>
+                    typeof item === 'string' && item.trim().length > 0,
+                )
+              );
+            } catch {
+              return false;
+            }
+          },
+          '选项须为 2–26 项非空字符串的 JSON 数组',
+        ),
     },
     {
       component: 'Input',

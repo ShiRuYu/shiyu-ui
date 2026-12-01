@@ -4,25 +4,25 @@ import type { VbenFormSchema } from '#/adapter/form';
 import type { OnActionClickFn } from '#/adapter/vxe-table';
 import type { DictApi } from '#/features/iam/api';
 
+import { useAccessStore } from '@vben/stores';
+
 import { z } from '#/adapter/form';
+import {
+  useStatusColumn,
+  useStatusOptions,
+} from '#/features/iam/composables/use-status-options';
 import { $t } from '#/locales';
 
+/**
+ * 搜索表单：后端 DictPageRequest 除分页外没有任何过滤字段，
+ * dictType/dictLabel 搜了等于没搜（P1-3，已核实后端），故不渲染搜索项。
+ */
 export function useGridFormSchema(): VbenFormSchema[] {
-  return [
-    {
-      component: 'Input',
-      fieldName: 'dictType',
-      label: $t('system.dict.dictType'),
-    },
-    {
-      component: 'Input',
-      fieldName: 'dictLabel',
-      label: $t('system.dict.dictLabel'),
-    },
-  ];
+  return [];
 }
 
 export function useSchema(): VbenFormSchema[] {
+  const { radioOptions } = useStatusOptions();
   return [
     {
       component: 'Input',
@@ -59,10 +59,7 @@ export function useSchema(): VbenFormSchema[] {
       component: 'RadioGroup',
       componentProps: {
         buttonStyle: 'solid',
-        options: [
-          { label: $t('common.normal'), value: '1' },
-          { label: $t('common.disabled'), value: '0' },
-        ],
+        options: radioOptions,
         optionType: 'button',
       },
       defaultValue: '1',
@@ -81,6 +78,8 @@ export function useSchema(): VbenFormSchema[] {
 export function useColumns(
   onActionClick?: OnActionClickFn<DictApi.DictItem>,
 ): VxeTableGridColumns<DictApi.DictItem> {
+  const accessStore = useAccessStore();
+  const can = (code: string) => accessStore.accessCodes.includes(code);
   return [
     { type: 'checkbox', width: 50 },
     { field: 'id', title: 'ID', width: 80 },
@@ -88,18 +87,7 @@ export function useColumns(
     { field: 'dictLabel', title: $t('system.dict.dictLabel'), width: 150 },
     { field: 'dictValue', title: $t('system.dict.dictValue'), width: 150 },
     { field: 'dictSort', title: $t('system.dict.dictSort'), width: 80 },
-    {
-      cellRender: {
-        name: 'CellTag',
-        options: [
-          { color: 'success', label: $t('common.normal'), value: '1' },
-          { color: 'error', label: $t('common.disabled'), value: '0' },
-        ],
-      },
-      field: 'status',
-      title: $t('common.status'),
-      width: 100,
-    },
+    useStatusColumn<DictApi.DictItem>($t('common.status')),
     { field: 'remark', title: $t('system.dict.remark') },
     {
       align: 'right',
@@ -110,7 +98,10 @@ export function useColumns(
           onClick: onActionClick,
         },
         name: 'CellOperation',
-        options: ['edit', 'delete'],
+        options: [
+          { code: 'edit', show: () => can('system:dict:update') },
+          { code: 'delete', show: () => can('system:dict:delete') },
+        ],
       },
       field: 'operation',
       fixed: 'right',

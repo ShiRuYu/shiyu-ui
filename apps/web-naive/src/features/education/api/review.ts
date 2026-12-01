@@ -2,7 +2,6 @@ import { requestClient } from '#/shared/api/request';
 
 export namespace EducationReviewApi {
   export interface ReviewTask {
-    [key: string]: any;
     id: number;
     studentId: number;
     knowledgeId: number;
@@ -12,17 +11,12 @@ export namespace EducationReviewApi {
     status: number;
     statusDesc?: string;
     resultScore: number;
+    completedAt?: string;
   }
   export interface CompleteReviewRequest {
     studentId: number;
     resultScore: number;
   }
-}
-
-async function getReviewById(id: number) {
-  return requestClient.get<EducationReviewApi.ReviewTask>(
-    `/api/education/review/${id}`,
-  );
 }
 
 async function getTodayReviews(studentId: number) {
@@ -67,7 +61,6 @@ export {
   completeReview,
   createReview,
   deleteReview,
-  getReviewById,
   getReviewsByStatus,
   getTodayReviews,
   updateReview,

@@ -5,19 +5,27 @@ import type {
 } from '#/adapter/vxe-table';
 import type { ModelApi } from '#/features/model';
 
+import { ref } from 'vue';
+
 import { Page, useVbenModal } from '@vben/common-ui';
 import { Plus } from '@vben/icons';
 
-import { NButton } from 'naive-ui';
+import { NButton, NPopconfirm } from 'naive-ui';
 
 import { message } from '#/adapter/naive';
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
-import { deleteModel, getModelPage, setDefaultModel } from '#/features/model';
+import {
+  batchDeleteModel,
+  deleteModel,
+  getModelPage,
+  setDefaultModel,
+} from '#/features/model';
 import { $t } from '#/locales';
 
 import { useColumns, useGridFormSchema } from './data';
 import ChatDialog from './modules/chat-dialog.vue';
 import Form from './modules/form.vue';
+import { deleteGridRow, normalizeGridQuery } from '../shared';
 
 const [ChatModal, chatModalApi] = useVbenModal({
   connectedComponent: ChatDialog,
@@ -29,6 +37,8 @@ const [FormModal, formModalApi] = useVbenModal({
   destroyOnClose: true,
 });
 
+const selectedIds = ref<number[]>([]);
+
 function onEdit(row: ModelApi.ModelItem) {
   formModalApi.setData(row).open();
 }
@@ -38,19 +48,38 @@ function onCreate() {
 }
 
 function onDelete(row: ModelApi.ModelItem) {
-  const hideLoading = message.loading($t('agent.modelDeleting'), {
+  void deleteGridRow({
+    deleteFn: deleteModel,
+    deletingMessage: $t('agent.modelDeleting'),
+    id: row.id,
+    name: row.modelName,
+    refresh: refreshGrid,
+  });
+}
+
+async function onBatchDelete() {
+  if (selectedIds.value.length === 0) {
+    // 按钮在未选中时已禁用，此处仅作兜底。
+    message.warning('请先选择要删除的模型');
+    return;
+  }
+  const hideLoading = message.loading($t('common.deleting'), {
     duration: 0,
   });
-  deleteModel(row.id)
-    .then(() => {
-      message.success($t('ui.actionMessage.deleteSuccess', [row.modelName]));
-      refreshGrid();
-      hideLoading.destroy();
-    })
-    .catch(() => {
-      message.error($t('ui.actionMessage.deleteFailed'));
-      hideLoading.destroy();
-    });
+  try {
+    await batchDeleteModel(selectedIds.value);
+    message.success(
+      $t('ui.actionMessage.deleteSuccess', [
+        `${selectedIds.value.length} 项`,
+      ]),
+    );
+    selectedIds.value = [];
+    refreshGrid();
+  } catch {
+    message.error($t('ui.actionMessage.deleteFailed'));
+  } finally {
+    hideLoading.destroy();
+  }
 }
 
 function onChat(row: ModelApi.ModelItem) {
@@ -88,12 +117,19 @@ function onActionClick({ code, row }: OnActionClickParams<ModelApi.ModelItem>) {
   }
 }
 
+function onSelectChange(data: { records: ModelApi.ModelItem[] }) {
+  selectedIds.value = data.records.map((record) => record.id);
+}
+
 const [Grid, gridApi] = useVbenVxeGrid({
   formOptions: {
     schema: useGridFormSchema(),
     submitOnChange: true,
   },
-  gridEvents: {},
+  gridEvents: {
+    checkboxAll: onSelectChange,
+    checkboxChange: onSelectChange,
+  },
   gridOptions: {
     columns: useColumns(onActionClick),
     height: 'auto',
@@ -102,16 +138,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
     proxyConfig: {
       ajax: {
         query: async (params, formValues) => {
-          const search = Object.fromEntries(
-            Object.entries(formValues || {}).filter(
-              ([, v]) => v !== '' && v !== null && v !== undefined,
-            ),
-          );
-          return await getModelPage({
-            page: params.page?.currentPage || 1,
-            pageSize: params.page?.pageSize || 10,
-            ...search,
-          });
+          return await getModelPage(normalizeGridQuery(params, formValues));
         },
       },
     },
@@ -136,6 +163,19 @@ function refreshGrid() {
     <FormModal @success="refreshGrid" />
     <Grid :table-title="$t('system.model.list')">
       <template #toolbar-tools>
+        <NPopconfirm @positive-click="onBatchDelete">
+          <template #trigger>
+            <NButton
+              type="error"
+              class="mr-2"
+              :disabled="selectedIds.length === 0"
+              v-access:code="['agent:model:delete']"
+            >
+              批量删除
+            </NButton>
+          </template>
+          {{ $t('ui.actionMessage.confirmDelete') }}
+        </NPopconfirm>
         <NButton
           type="primary"
           @click="onCreate"

@@ -26,7 +26,10 @@ const getTitle = computed(() => {
 
 const [Form, formApi] = useVbenForm({
   layout: 'vertical',
-  schema: useSchema(),
+  // 编辑时角色下拉按用户自身的 tenantId 取，新增时按当前租户取（P2-11）
+  schema: useSchema({
+    getTenantId: () => formData.value?.tenantId ?? userStore.currentTenantId,
+  }),
   showDefaultActions: false,
 });
 
@@ -41,12 +44,29 @@ const [Modal, modalApi] = useVbenModal<SystemUserApi.SystemUser>({
     if (valid) {
       modalApi.lock();
       const data = await formApi.getValues();
+      // 本地校验失败直接提示，不进 try（请求失败由全局错误拦截器统一弹错）。
+      const tenantId = formData.value?.tenantId ?? userStore.currentTenantId;
+      if (tenantId === null || tenantId === undefined) {
+        message.error('无法确定当前租户，请重新登录后重试');
+        modalApi.lock(false);
+        return;
+      }
       try {
-        const tenantId = formData.value?.tenantId ?? userStore.currentTenantId;
-        if (tenantId === null || tenantId === undefined) {
-          throw new Error('无法确定当前租户，请重新登录后重试');
-        }
-        const submitData: SystemUserApi.UserCommand = { ...data, tenantId };
+        const submitData: SystemUserApi.UserCommand = {
+          address: data.address,
+          avatar: data.avatar,
+          email: data.email,
+          emailVerified: data.emailVerified,
+          gender: data.gender,
+          nickName: data.nickName,
+          password: data.password,
+          phone: data.phone,
+          remark: data.remark,
+          roleIds: data.roleIds,
+          status: data.status,
+          tenantId,
+          username: data.username,
+        };
         // 确保 status 是字符串类型
         if (submitData.status !== undefined) {
           submitData.status = String(submitData.status);
@@ -55,22 +75,36 @@ const [Modal, modalApi] = useVbenModal<SystemUserApi.SystemUser>({
         if (submitData.gender !== undefined) {
           submitData.gender = String(submitData.gender);
         }
+        // 邮箱验证三态：'keep' 表示保持原值（后端 NULL=保持原值/新建默认）
+        const emailVerifiedValue = data.emailVerified as string | undefined;
+        submitData.emailVerified =
+          emailVerifiedValue === 'true'
+            ? true
+            : emailVerifiedValue === 'false'
+              ? false
+              : null;
         // 编辑时如果没有修改 password 则删除该字段
-        if (submitData.id && !submitData.password) {
+        if (formData.value?.id && !submitData.password) {
           delete submitData.password;
         }
-        await (formData.value?.id
-          ? updateUser(formData.value.id, submitData)
-          : createUser(submitData));
+        let plainPassword: null | string | undefined;
+        if (formData.value?.id) {
+          await updateUser(formData.value.id, submitData);
+        } else {
+          // 新建且密码留空时后端生成随机密码并返回 plainPassword，
+          // 必须经 success 事件带回列表页弹窗展示一次（P0-6）。
+          const result = await createUser(submitData);
+          plainPassword = result?.plainPassword;
+        }
         message.success(
           formData.value?.id
             ? $t('ui.actionMessage.editSuccess', [$t('system.user.name')])
             : $t('ui.actionMessage.createSuccess', [$t('system.user.name')]),
         );
         modalApi.close();
-        emit('success');
-      } catch (error) {
-        console.error(error);
+        emit('success', plainPassword, submitData.username);
+      } catch {
+        // 请求失败由全局错误拦截器统一弹错，不在这里重复弹两遍。
       } finally {
         modalApi.lock(false);
       }
@@ -84,6 +118,12 @@ const [Modal, modalApi] = useVbenModal<SystemUserApi.SystemUser>({
         formData.value = data;
         formApi.setValues({
           ...data,
+          emailVerified:
+            data.emailVerified === true
+              ? 'true'
+              : data.emailVerified === false
+                ? 'false'
+                : 'keep',
           gender:
             data.gender === null || data.gender === undefined
               ? '2'
@@ -99,6 +139,7 @@ const [Modal, modalApi] = useVbenModal<SystemUserApi.SystemUser>({
         formApi.setValues({
           nickName: '',
           password: '',
+          emailVerified: 'keep',
           gender: '2',
           status: '1',
         });

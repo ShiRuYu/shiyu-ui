@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { RuntimeApproval } from '#/features/agent';
 
-import { onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 
 import {
   NAlert,
@@ -10,6 +10,7 @@ import {
   NList,
   NListItem,
   NPopconfirm,
+  NSelect,
   NSpace,
   NTag,
 } from 'naive-ui';
@@ -29,6 +30,35 @@ const actionError = ref('');
 const busyId = ref<null | string>(null);
 let disposed = false;
 let latestRequestId = 0;
+
+/** 可操作状态（默认只看这些）；终态另见 TERMINAL_STATUSES。 */
+const ACTIONABLE_STATUSES = ['PENDING', 'APPROVED', 'CLAIMED', 'EXPIRED'];
+const TERMINAL_STATUSES = [
+  'COMPLETED',
+  'NOT_EXECUTED',
+  'REJECTED',
+  'COMPENSATING',
+  'COMPENSATED',
+];
+
+const statusFilter = ref<string>('pending');
+
+const visibleApprovals = computed(() => {
+  if (statusFilter.value === 'all') return approvals.value;
+  const statuses =
+    statusFilter.value === 'pending'
+      ? ACTIONABLE_STATUSES
+      : TERMINAL_STATUSES;
+  return approvals.value.filter((item) => statuses.includes(item.status));
+});
+
+const emptyDescription = computed(() =>
+  statusFilter.value === 'pending'
+    ? '暂无待审批工具调用'
+    : statusFilter.value === 'terminal'
+      ? '暂无已终态审批记录'
+      : '暂无审批记录',
+);
 
 function formatApprovalArguments(value?: string) {
   if (!value) return '{}';
@@ -122,9 +152,23 @@ onUnmounted(() => {
     <NAlert v-if="actionError" type="warning" :bordered="false">
       {{ actionError }}
     </NAlert>
-    <NEmpty v-if="!approvals.length" description="暂无待审批工具调用" />
+    <NSpace class="filter-bar">
+      <NSelect
+        v-model:value="statusFilter"
+        :options="[
+          { label: '待处理', value: 'pending' },
+          { label: '已终态', value: 'terminal' },
+          { label: '全部', value: 'all' },
+        ]"
+        style="width: 160px"
+      />
+    </NSpace>
+    <NEmpty
+      v-if="!visibleApprovals.length"
+      :description="emptyDescription"
+    />
     <NList v-else bordered>
-      <NListItem v-for="item in approvals" :key="item.id">
+      <NListItem v-for="item in visibleApprovals" :key="item.id">
         <NSpace justify="space-between" style="width: 100%">
           <div style="flex: 1; min-width: 0">
             <strong>{{ item.toolName || item.id }}</strong>
@@ -195,3 +239,9 @@ onUnmounted(() => {
     </NList>
   </PlatformWorkspaceShell>
 </template>
+
+<style scoped>
+.filter-bar {
+  margin-bottom: 12px;
+}
+</style>

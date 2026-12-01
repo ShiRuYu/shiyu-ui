@@ -36,11 +36,42 @@ describe('knowledge document resumable upload', () => {
     requestMock.delete.mockResolvedValue(undefined);
   });
 
-  it('resumes an interrupted file using server status and sends only missing chunks', async () => {
-    let failSecondChunk = true;
+  it('retries a transient chunk failure instead of failing the upload', async () => {
+    let failures = 1;
     requestMock.upload.mockImplementation(async (url: string) => {
-      if (url.includes('/chunks/1') && failSecondChunk) {
-        failSecondChunk = false;
+      if (url.includes('/chunks/1') && failures > 0) {
+        failures -= 1;
+        throw new Error('connection interrupted');
+      }
+      return session;
+    });
+
+    await expect(uploadDocumentResumable(3, file)).resolves.toEqual({
+      document: { id: 1 },
+    });
+    expect(
+      requestMock.upload.mock.calls.filter(([url]) =>
+        url.includes('/chunks/1'),
+      ),
+    ).toHaveLength(2);
+  });
+
+  it('rejects files over the 200 MB limit before any request', async () => {
+    const big = new File(
+      [new Uint8Array(200 * 1024 * 1024 + 1)],
+      'big.bin',
+    );
+    await expect(uploadDocument(3, big)).rejects.toThrow('200 MB');
+    expect(requestMock.post).not.toHaveBeenCalled();
+    expect(requestMock.upload).not.toHaveBeenCalled();
+  });
+
+  it('resumes an interrupted file using server status and sends only missing chunks', async () => {
+    // 分片失败会先重试 2 次（共 3 次尝试），3 次都失败才中断上传。
+    let failSecondChunk = 3;
+    requestMock.upload.mockImplementation(async (url: string) => {
+      if (url.includes('/chunks/1') && failSecondChunk > 0) {
+        failSecondChunk -= 1;
         throw new Error('connection interrupted');
       }
       return session;
@@ -62,13 +93,20 @@ describe('knowledge document resumable upload', () => {
       '/api/knowledge/documents/upload-sessions/session-1/chunks/0?totalChunks=2',
       '/api/knowledge/documents/upload-sessions/session-1/chunks/1?totalChunks=2',
       '/api/knowledge/documents/upload-sessions/session-1/chunks/1?totalChunks=2',
+      '/api/knowledge/documents/upload-sessions/session-1/chunks/1?totalChunks=2',
+      '/api/knowledge/documents/upload-sessions/session-1/chunks/1?totalChunks=2',
     ]);
   });
 
   it('starts a new session when the saved session does not match the selected file', async () => {
-    requestMock.upload.mockRejectedValueOnce(
-      new Error('connection interrupted'),
-    );
+    let failures = 3;
+    requestMock.upload.mockImplementation(async () => {
+      if (failures > 0) {
+        failures -= 1;
+        throw new Error('connection interrupted');
+      }
+      return session;
+    });
     await expect(uploadDocumentResumable(3, file)).rejects.toThrow(
       'connection interrupted',
     );
@@ -97,9 +135,14 @@ describe('knowledge document resumable upload', () => {
   });
 
   it('keeps the saved session when status is temporarily unavailable', async () => {
-    requestMock.upload.mockRejectedValueOnce(
-      new Error('connection interrupted'),
-    );
+    let failures = 3;
+    requestMock.upload.mockImplementation(async () => {
+      if (failures > 0) {
+        failures -= 1;
+        throw new Error('connection interrupted');
+      }
+      return session;
+    });
     await expect(uploadDocumentResumable(3, file)).rejects.toThrow(
       'connection interrupted',
     );
@@ -121,9 +164,14 @@ describe('knowledge document resumable upload', () => {
   });
 
   it('starts over after the server reports the saved session is gone', async () => {
-    requestMock.upload.mockRejectedValueOnce(
-      new Error('connection interrupted'),
-    );
+    let failures = 3;
+    requestMock.upload.mockImplementation(async () => {
+      if (failures > 0) {
+        failures -= 1;
+        throw new Error('connection interrupted');
+      }
+      return session;
+    });
     await expect(uploadDocumentResumable(3, file)).rejects.toThrow(
       'connection interrupted',
     );

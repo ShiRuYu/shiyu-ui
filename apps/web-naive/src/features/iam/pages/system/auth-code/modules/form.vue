@@ -50,8 +50,8 @@ const [Modal, modalApi] = useVbenModal<AuthCodeApi.AuthCodeItem>({
         );
         modalApi.close();
         emit('success');
-      } catch (error) {
-        console.error(error);
+      } catch {
+        // 请求失败由全局错误拦截器统一弹错，不在这里重复弹两遍。
       } finally {
         modalApi.lock(false);
       }

@@ -43,19 +43,28 @@ const [Modal, modalApi] = useVbenModal<SystemRoleApi.SystemRole>({
     if (valid) {
       modalApi.lock();
       const data = await formApi.getValues();
+      // Role commands must carry an explicit tenant. Existing records keep
+      // their owner; new records use the authenticated tenant selected in
+      // the application shell and fail closed when it is unavailable.
+      // 本地校验失败直接提示，不进 try（请求失败由全局错误拦截器统一弹错）。
+      const tenantId =
+        data.tenantId ?? formData.value?.tenantId ?? userStore.currentTenantId;
+      if (tenantId === null || tenantId === undefined) {
+        message.error('无法确定当前租户，请重新登录后重试');
+        modalApi.lock(false);
+        return;
+      }
+      const submitData: SystemRoleApi.RoleCommand = {
+        code: data.code,
+        name: data.name,
+        remark: data.remark,
+        status: data.status,
+        tenantId,
+      };
+      if (submitData.status !== undefined) {
+        submitData.status = String(submitData.status);
+      }
       try {
-        const submitData = { ...data };
-        if (submitData.status !== undefined) {
-          submitData.status = String(submitData.status);
-        }
-        // Role commands must carry an explicit tenant. Existing records keep
-        // their owner; new records use the authenticated tenant selected in
-        // the application shell and fail closed when it is unavailable.
-        submitData.tenantId ??=
-          formData.value?.tenantId ?? userStore.currentTenantId;
-        if (submitData.tenantId === null || submitData.tenantId === undefined) {
-          throw new Error('无法确定当前租户，请重新登录后重试');
-        }
         await (formData.value?.id
           ? updateRole(formData.value.id, submitData)
           : createRole(submitData));
@@ -66,8 +75,8 @@ const [Modal, modalApi] = useVbenModal<SystemRoleApi.SystemRole>({
         );
         modalApi.close();
         emit('success');
-      } catch (error) {
-        console.error(error);
+      } catch {
+        // 请求失败由全局错误拦截器统一弹错，不在这里重复弹两遍。
       } finally {
         modalApi.lock(false);
       }

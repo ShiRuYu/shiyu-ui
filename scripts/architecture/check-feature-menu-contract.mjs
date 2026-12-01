@@ -21,6 +21,16 @@ const navigationFiles = [
     backendRoot,
     'modules/domains/iam/shiyu-iam-implementation/src/main/resources/db/baseline/h2/seed/iam/05_navigation.sql',
   ),
+  // 教育 4 个菜单项只存在于教育 seed，此前从未被任何脚本读过，
+  // 快照里的 feature:education.* 只是自洽、无检查覆盖。H2 与 PG 各一份。
+  path.join(
+    backendRoot,
+    'modules/business/education/shiyu-education-implementation/src/main/resources/db/baseline/h2/seed/education/02_navigation.sql',
+  ),
+  path.join(
+    backendRoot,
+    'modules/applications/shiyu-platform-composition/src/main/resources/db/baseline/postgresql/education-seed.sql',
+  ),
 ];
 const navigationSnapshot = path.join(
   uiRoot,

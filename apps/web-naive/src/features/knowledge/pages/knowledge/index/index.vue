@@ -12,7 +12,6 @@ import {
   h,
   onBeforeUnmount,
   onMounted,
-  reactive,
   ref,
   watch,
 } from 'vue';
@@ -47,9 +46,11 @@ import {
   getStageLabel,
   jobStatusOptions,
 } from '#/features/knowledge/model/status';
+import { usePagedList } from '#/features/knowledge/composables';
 import KnowledgeEmptyState from '#/features/knowledge/ui/knowledge-empty-state.vue';
 import KnowledgeSpaceHeader from '#/features/knowledge/ui/knowledge-space-header.vue';
 import KnowledgeStatusTag from '#/features/knowledge/ui/knowledge-status-tag.vue';
+import { formatBackendDateTime } from '#/features/knowledge/utils/date';
 import { useKnowledgeStore } from '#/store';
 
 const message = useMessage();
@@ -63,11 +64,10 @@ const status = ref<JobStatus>();
 const autoRefresh = ref(true);
 const detail = ref<IngestionJob>();
 const drawer = ref(false);
-const total = ref(0);
+const { clampPage, pagination, total } = usePagedList();
 const runningCount = ref(0);
 const failedCount = ref(0);
 const loadError = ref('');
-const pagination = reactive({ page: 1, pageSize: 10 });
 let timer: ReturnType<typeof setInterval> | undefined;
 let disposed = false;
 let latestLoadRequest = 0;
@@ -133,6 +133,11 @@ async function loadInternal(silent = false) {
     runningCount.value = pendingPage.total + runningPage.total;
     failedCount.value = failedPage.total;
     runtime.value = runtimeStatus;
+    // 删到页末后不把用户停在空页上。
+    if (clampPage()) {
+      await loadInternal(silent);
+      return;
+    }
   } catch {
     if (
       !disposed &&
@@ -219,7 +224,7 @@ const columns: DataTableColumns<IngestionJob> = [
     key: 'attempts',
     title: '尝试',
     width: 90,
-    render: (row) => `${row.attempts}/${row.maxAttempts}`,
+    render: (row) => `${row.attempts ?? 0}/${row.maxAttempts ?? 0}`,
   },
   {
     key: 'progress',
@@ -230,7 +235,7 @@ const columns: DataTableColumns<IngestionJob> = [
       if (row.status === 'FAILED') progressStatus = 'error';
       if (row.status === 'SUCCEEDED') progressStatus = 'success';
       return h(NProgress, {
-        percentage: row.progress,
+        percentage: row.progress ?? 0,
         status: progressStatus,
       });
     },
@@ -270,7 +275,12 @@ watch(
   autoRefresh,
   (enabled) => {
     if (timer) clearInterval(timer);
-    timer = enabled ? setInterval(() => load(true), 5000) : undefined;
+    // 只在有运行中任务时轮询，没有时不发无意义的重复请求。
+    timer = enabled
+      ? setInterval(() => {
+          if (runningCount.value > 0) void load(true);
+        }, 5000)
+      : undefined;
   },
   { immediate: true },
 );
@@ -339,6 +349,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
         <NButton
+          v-access:code="['knowledge:index:rebuild']"
           type="primary"
           :loading="rebuilding"
           :disabled="!activeSpaceId"
@@ -394,34 +405,34 @@ onBeforeUnmount(() => {
             <KnowledgeStatusTag :value="detail.status" />
           </NDescriptionsItem>
           <NDescriptionsItem label="任务类型">
-            {{ detail.jobType }}
+            {{ detail.jobType || '-' }}
           </NDescriptionsItem>
           <NDescriptionsItem label="处理阶段">
             {{ getStageLabel(detail.stage) }}
           </NDescriptionsItem>
           <NDescriptionsItem label="处理进度">
-            {{ detail.progress }}%
+            {{ detail.progress ?? 0 }}%
           </NDescriptionsItem>
           <NDescriptionsItem label="尝试次数">
-            {{ detail.attempts }}/{{ detail.maxAttempts }}
+            {{ detail.attempts ?? 0 }}/{{ detail.maxAttempts ?? 0 }}
           </NDescriptionsItem>
           <NDescriptionsItem label="文档 ID">
             {{ detail.documentId || '-' }}
           </NDescriptionsItem>
           <NDescriptionsItem label="创建时间">
-            {{ new Date(detail.createTime).toLocaleString() }}
+            {{ formatBackendDateTime(detail.createTime) }}
           </NDescriptionsItem>
           <NDescriptionsItem label="开始时间">
             {{
               detail.startedTime
-                ? new Date(detail.startedTime).toLocaleString()
+                ? formatBackendDateTime(detail.startedTime)
                 : '-'
             }}
           </NDescriptionsItem>
           <NDescriptionsItem label="完成时间">
             {{
               detail.finishedTime
-                ? new Date(detail.finishedTime).toLocaleString()
+                ? formatBackendDateTime(detail.finishedTime)
                 : '-'
             }}
           </NDescriptionsItem>

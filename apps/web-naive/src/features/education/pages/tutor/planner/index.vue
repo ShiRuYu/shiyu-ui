@@ -35,10 +35,12 @@ async function handlePlan() {
   if (!knowledgeId.value) return;
   loading.value = true;
   try {
-    const date = new Date(targetDate.value).toISOString().split('T')[0] || '';
+    // 用本地时区格式化 yyyy-MM-dd，不要用 toISOString()（UTC 会让东八区上午早一天）。
+    const date = new Date(targetDate.value);
+    const localDate = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
     const res = await generatePlan({
       knowledgeId: knowledgeId.value,
-      targetDate: date,
+      targetDate: localDate,
     });
     result.value = res.content;
   } catch (error) {

@@ -39,13 +39,23 @@ const [Modal, modalApi] = useVbenModal<SystemMenuApi.SystemMenu>({
     if (valid) {
       modalApi.lock();
       const data = await formApi.getValues();
+      // 处理 pid 为 0 或 null 的情况
+      const submitData: SystemMenuApi.MenuCommand = {
+        code: data.code,
+        component: data.component,
+        description: data.description,
+        layout: data.layout,
+        meta: data.meta,
+        method: data.method,
+        name: data.name,
+        order: data.order,
+        path: data.path,
+        pid: !data.pid || data.pid === 0 ? undefined : data.pid,
+        show: data.show,
+        status: data.status,
+        type: data.type,
+      };
       try {
-        // 处理 pid 为 0 或 null 的情况
-        const submitData = { ...data };
-        if (!submitData.pid || submitData.pid === 0) {
-          submitData.pid = undefined;
-        }
-
         await (formData.value?.id
           ? updateMenu(formData.value.id, submitData)
           : createMenu(submitData));
@@ -56,8 +66,8 @@ const [Modal, modalApi] = useVbenModal<SystemMenuApi.SystemMenu>({
         );
         modalApi.close();
         emit('success');
-      } catch (error) {
-        console.error(error);
+      } catch {
+        // 请求失败由全局错误拦截器统一弹错，不在这里重复弹两遍。
       } finally {
         modalApi.lock(false);
       }
@@ -66,13 +76,18 @@ const [Modal, modalApi] = useVbenModal<SystemMenuApi.SystemMenu>({
   onOpenChange(isOpen) {
     if (isOpen) {
       const data = modalApi.getData();
+      formApi.reset();
       if (data) {
+        // 先复制再改：不要直接改表格行对象本身（会污染列表数据）。
         // 处理 pid 为 0 的情况（number 类型）
-        if (data.pid === 0) {
-          data.pid = undefined;
-        }
-        formData.value = data;
+        formData.value = {
+          ...data,
+          pid: data.pid === 0 ? undefined : data.pid,
+        };
         formApi.setValues(formData.value);
+      } else {
+        // 新建：清空上一次编辑的残留值，回到 schema 默认值。
+        formData.value = undefined;
       }
     }
   },

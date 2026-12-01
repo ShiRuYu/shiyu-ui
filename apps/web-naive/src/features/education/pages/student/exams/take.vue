@@ -38,6 +38,8 @@ const loading = ref(false);
 const submitting = ref(false);
 const expired = ref(false);
 const remainingMs = ref(0);
+const countdownKey = ref(0);
+const expiryChecking = ref(false);
 const saveState = ref<'error' | 'saved' | 'saving'>('saved');
 const pending = new Map<number, string>();
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -83,13 +85,14 @@ async function loadExam() {
       0,
       Date.parse(data.deadlineAt || '') - Date.now(),
     );
-    expired.value = remainingMs.value === 0;
-    if (expired.value) {
+    if (remainingMs.value === 0) {
+      // 本机时钟可能超前：先用服务端时间重新校准，不要直接判过期。
       await handleExpiry();
-      return;
+      // 校准失败或服务端已确认到期时不再继续加载草稿。
+      if (expired.value || remainingMs.value === 0) return;
     }
-    if (data.attemptId) {
-      const saved = await getExamDraft(data.attemptId);
+    if (exam.value?.attemptId) {
+      const saved = await getExamDraft(exam.value.attemptId);
       answers.value = Object.fromEntries(
         Object.entries(saved).map(([key, value]) => [Number(key), value]),
       );
@@ -107,17 +110,47 @@ function setAnswer(questionId: number, answer: string) {
   queueDraft(questionId, answer);
 }
 
+/**
+ * 倒计时到 0（或初次加载时本机时钟已判过期）时的处理：
+ * 1. 先重调 startExamAttempt，用服务端返回的 deadlineAt 重新校准；
+ *    服务端仍认为未到期时恢复倒计时、允许继续作答；
+ * 2. 服务端也认为已到期时，再调一次服务端结果确认后才锁定收卷；
+ * 3. 以上任一步失败时不锁定 expired，学生仍可继续交卷或重试确认。
+ */
 async function handleExpiry() {
-  expired.value = true;
-  if (!exam.value?.attemptId) return;
+  // Capture the attempt id up front: exam.value is re-assigned below
+  // (fresh) and refs lose narrowing across awaits, so the id used for the
+  // result lookup must come from this local, not a re-read of exam.value.
+  const attemptId = exam.value?.attemptId;
+  if (!attemptId || expiryChecking.value) return;
+  expiryChecking.value = true;
   try {
-    const result = await getExamResult(exam.value.attemptId);
+    const examId = Number(route.params.id);
+    if (examId) {
+      const fresh = await startExamAttempt(examId);
+      const freshRemaining = Math.max(
+        0,
+        Date.parse(fresh.deadlineAt || '') - Date.now(),
+      );
+      if (freshRemaining > 0) {
+        exam.value = fresh;
+        remainingMs.value = freshRemaining;
+        countdownKey.value += 1;
+        message.info('考试时间已按服务端重新校准，请继续作答');
+        return;
+      }
+      exam.value = fresh;
+    }
+    const result = await getExamResult(attemptId);
+    expired.value = true;
     await router.replace(
       `/education-center/practice/exams/result/${result.attemptId}`,
     );
   } catch (error) {
     console.error('Failed to finalize expired exam:', error);
-    message.error('自动收卷暂未完成，请重试查看结果');
+    message.error('无法确认考试状态，请检查网络后重试确认或继续交卷');
+  } finally {
+    expiryChecking.value = false;
   }
 }
 
@@ -160,7 +193,8 @@ onUnmounted(() => {
     <template #extra>
       <NSpace>
         <NCountdown
-          v-if="exam?.deadlineAt && !expired"
+          v-if="exam?.deadlineAt && !expired && remainingMs > 0"
+          :key="countdownKey"
           :duration="remainingMs"
           :active="!expired"
           @finish="handleExpiry"
@@ -181,6 +215,13 @@ onUnmounted(() => {
           重试保存
         </NButton>
         <NButton v-if="expired" @click="handleExpiry">查看收卷结果</NButton>
+        <NButton
+          v-if="exam && !expired && remainingMs === 0 && !loading"
+          :loading="expiryChecking"
+          @click="handleExpiry"
+        >
+          确认考试状态
+        </NButton>
         <NButton @click="router.back()">
           {{ $t('common.back') }}
         </NButton>
@@ -245,6 +286,7 @@ onUnmounted(() => {
                 </NRadio>
               </NSpace>
             </NRadioGroup>
+            <NEmpty v-else description="该题型暂不支持作答" />
           </NCard>
         </div>
 

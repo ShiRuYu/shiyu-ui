@@ -86,10 +86,13 @@ function resetResults() {
   searchError.value = false;
 }
 function highlightedParts(content: string) {
-  const terms = query.value
-    .trim()
-    .split(/\s+/)
-    .filter((item) => item.length > 1);
+  if (!content) return [];
+  // 中文按字分词：单字也参与高亮；英文仍按词分。
+  const terms: string[] = [];
+  for (const item of query.value.trim().split(/\s+/).filter(Boolean)) {
+    if (/[\u4e00-\u9fff]/.test(item)) terms.push(...item.split(''));
+    else terms.push(item);
+  }
   if (terms.length === 0) return [{ matched: false, text: content }];
 
   const pattern = new RegExp(
@@ -171,6 +174,7 @@ onUnmounted(() => {
                 { label: '混合检索', value: 'HYBRID' },
                 { label: '关键词检索', value: 'KEYWORD' },
                 { label: '语义检索', value: 'SEMANTIC' },
+                { label: '向量检索', value: 'VECTOR' },
               ]"
             />
           </div>
@@ -242,7 +246,7 @@ onUnmounted(() => {
                 </div>
               </div>
               <NTag type="success" round>
-                综合分 {{ hit.rrfScore.toFixed(3) }}
+                综合分 {{ (hit.rrfScore ?? 0).toFixed(3) }}
               </NTag>
             </div>
             <div class="mt-4 text-sm leading-7">
@@ -263,9 +267,9 @@ onUnmounted(() => {
                 <div
                   class="grid grid-cols-3 gap-2 text-xs text-muted-foreground"
                 >
-                  <div>关键词 {{ hit.bm25Score.toFixed(3) }}</div>
-                  <div>向量 {{ hit.vectorScore.toFixed(3) }}</div>
-                  <div>重排 {{ hit.rerankScore.toFixed(3) }}</div>
+                  <div>关键词 {{ (hit.bm25Score ?? 0).toFixed(3) }}</div>
+                  <div>向量 {{ (hit.vectorScore ?? 0).toFixed(3) }}</div>
+                  <div>重排 {{ (hit.rerankScore ?? 0).toFixed(3) }}</div>
                 </div>
               </NCollapseItem>
             </NCollapse>

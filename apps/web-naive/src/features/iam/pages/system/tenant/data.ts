@@ -7,10 +7,16 @@ import type { SystemTenantApi } from '#/features/iam/api';
 import { useAccessStore } from '@vben/stores';
 
 import { z } from '#/adapter/form';
+import { strongPasswordRule } from '#/features/iam/composables/password-strength';
+import {
+  useStatusColumn,
+  useStatusOptions,
+} from '#/features/iam/composables/use-status-options';
 import { getTenantTreeOptions } from '#/features/iam/api';
 import { $t } from '#/locales';
 
 export function useGridFormSchema(): VbenFormSchema[] {
+  const { searchOptions } = useStatusOptions();
   return [
     {
       component: 'Input',
@@ -26,11 +32,7 @@ export function useGridFormSchema(): VbenFormSchema[] {
       component: 'RadioGroup',
       componentProps: {
         buttonStyle: 'solid',
-        options: [
-          { label: $t('common.all'), value: '' },
-          { label: $t('common.normal'), value: '1' },
-          { label: $t('common.disabled'), value: '0' },
-        ],
+        options: searchOptions,
         optionType: 'button',
       },
       defaultValue: '',
@@ -41,6 +43,7 @@ export function useGridFormSchema(): VbenFormSchema[] {
 }
 
 export function useSchema(): VbenFormSchema[] {
+  const { radioOptions } = useStatusOptions();
   return [
     {
       component: 'ApiTreeSelect',
@@ -147,15 +150,15 @@ export function useSchema(): VbenFormSchema[] {
       },
       fieldName: 'adminPassword',
       label: $t('system.tenant.adminPassword'),
+      // 与后端 PasswordStrengthValidator 同口径（≥8 位且含字母和数字）；
+      // 原先 onConfirm 里手工判 length < 6 已删，统一走这条 zod 规则。
+      rules: strongPasswordRule(),
     },
     {
       component: 'RadioGroup',
       componentProps: {
         buttonStyle: 'solid',
-        options: [
-          { label: $t('common.normal'), value: '1' },
-          { label: $t('common.disabled'), value: '0' },
-        ],
+        options: radioOptions,
         optionType: 'button',
       },
       defaultValue: '1',
@@ -197,18 +200,11 @@ export function useColumns(
       title: $t('system.tenant.domain'),
       width: 180,
     },
-    {
-      cellRender: {
-        name: 'CellTag',
-        options: [
-          { color: 'success', label: $t('common.normal'), value: '1' },
-          { color: 'error', label: $t('common.disabled'), value: '0' },
-        ],
-      },
-      field: 'status',
-      title: $t('system.tenant.status'),
-      width: 100,
-    },
+    // TenantVO.status 是 Integer（数字），CellTag 严格相等匹配必须用数字选项。
+    useStatusColumn<SystemTenantApi.SystemTenant>(
+      $t('system.tenant.status'),
+      'number',
+    ),
     {
       align: 'right',
       cellRender: {

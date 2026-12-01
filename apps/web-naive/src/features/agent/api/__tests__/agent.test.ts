@@ -20,13 +20,8 @@ vi.mock('@vben/stores', () => ({
 
 import * as adminApi from '../admin';
 import {
-  deleteAgent,
   executeAgent,
   executeAgentStream,
-  getAgent,
-  getAgentList,
-  registerAgent,
-  switchAgentVersion,
 } from '../agent';
 import * as graphApi from '../graph';
 import * as intentApi from '../intent-def';
@@ -42,68 +37,40 @@ describe('agent feature transport facade', () => {
     requestMock.put.mockResolvedValue({ data: { ok: true } });
     requestMock.delete.mockResolvedValue({ data: { ok: true } });
     consumeStreamMock.mockImplementation(async (_response, onEvent) => {
-      onEvent({ data: '{"content":"hello"}' });
+      onEvent({
+        data: '{"code":200,"success":true,"data":{"executionId":"exec-1","data":{"status":"DELTA","content":"hello"}}}',
+      });
       onEvent({ data: 'plain chunk' });
       onEvent({ data: '[DONE]' });
     });
   });
 
-  it('maps Agent definition commands to the domain API', async () => {
-    const definition = {
-      agentId: 'agent-1',
-      name: 'Tutor',
-      description: 'test',
-    };
-
-    await registerAgent({ agentId: 'agent-1', name: 'Tutor' });
-    await getAgentList();
-    await getAgent('agent-1');
-    await deleteAgent('agent-1');
-    await switchAgentVersion('agent-1', 'v2');
-    await executeAgent('agent-1', { input: 'hello' });
+  it('maps Agent execution commands to the domain API', async () => {
+    await executeAgent('agent-1', { query: 'hello' });
 
     expect(requestMock.post).toHaveBeenNthCalledWith(
       1,
-      '/api/agent/agents/register',
-      { agentId: 'agent-1', name: 'Tutor' },
-    );
-    expect(requestMock.get).toHaveBeenNthCalledWith(
-      1,
-      '/api/agent/agents/definitions',
-    );
-    expect(requestMock.get).toHaveBeenNthCalledWith(
-      2,
-      '/api/agent/agents/definitions/agent-1',
-    );
-    expect(requestMock.delete).toHaveBeenCalledWith(
-      '/api/agent/agents/definitions/agent-1',
-    );
-    expect(requestMock.post).toHaveBeenNthCalledWith(
-      2,
-      '/api/agent/agents/version/switch',
-      null,
-      { params: { agentId: 'agent-1', version: 'v2' } },
-    );
-    expect(requestMock.post).toHaveBeenNthCalledWith(
-      3,
       '/api/agent/executions/execute',
-      { input: 'hello' },
+      { query: 'hello' },
       { params: { agentId: 'agent-1' } },
     );
-    expect(definition.name).toBe('Tutor');
   });
 
-  it('streams execution output with the authenticated transport adapter', async () => {
+  it('streams execution output by unwrapping Result frames', async () => {
     requestMock.getBaseUrl.mockReturnValueOnce(undefined);
     consumeStreamMock.mockImplementationOnce(async (_response, onEvent) => {
-      onEvent({ data: '{"data":{"output":42}}' });
-      onEvent({ data: '{' });
+      onEvent({
+        data: '{"code":200,"success":true,"data":{"executionId":"exec-1","data":{"status":"DELTA","content":"hel"}}}',
+      });
+      onEvent({
+        data: '{"code":200,"success":true,"data":{"executionId":"exec-1","data":{"status":"COMPLETED","output":"lo","runtimeRunId":"run-1"}}}',
+      });
       onEvent({ data: '[DONE]' });
     });
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(''));
     const chunks: string[] = [];
 
-    await executeAgentStream('agent-1', { input: 'hello' }, (chunk) =>
+    const result = await executeAgentStream('agent-1', { query: 'hello' }, (chunk) =>
       chunks.push(chunk),
     );
 
@@ -117,7 +84,22 @@ describe('agent feature transport facade', () => {
         }),
       }),
     );
-    expect(chunks).toEqual(['{\n  "output": 42\n}\n', '{']);
+    expect(chunks).toEqual(['hel', 'lo']);
+    expect(result.executionId).toBe('exec-1');
+    expect(result.runtimeRunId).toBe('run-1');
+  });
+
+  it('surfaces backend failure frames instead of rendering them', async () => {
+    consumeStreamMock.mockImplementationOnce(async (_response, onEvent) => {
+      onEvent({
+        data: '{"code":500,"success":false,"message":"boom","data":null}',
+      });
+    });
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(''));
+
+    await expect(
+      executeAgentStream('agent-1', { query: 'hello' }, () => {}),
+    ).rejects.toThrow('boom');
   });
 
   it('passes an abort signal to synchronous execution requests', async () => {
@@ -125,13 +107,13 @@ describe('agent feature transport facade', () => {
 
     await executeAgent(
       'agent-1',
-      { input: 'hello' },
+      { query: 'hello' },
       { signal: controller.signal },
     );
 
     expect(requestMock.post).toHaveBeenCalledWith(
       '/api/agent/executions/execute',
-      { input: 'hello' },
+      { query: 'hello' },
       { params: { agentId: 'agent-1' }, signal: controller.signal },
     );
   });
@@ -174,8 +156,16 @@ describe('agent feature transport facade', () => {
     await graphApi.updateCanvasConfig('agent-1', 2, '{}');
 
     await intentApi.getIntentDefPage();
-    await intentApi.createIntentDef(payload);
-    await intentApi.updateIntentDef(1, payload);
+    await intentApi.createIntentDef({
+      agentId: 'agent-1',
+      code: 'CHITCHAT',
+      name: '闲聊',
+    });
+    await intentApi.updateIntentDef(1, {
+      agentId: 'agent-1',
+      code: 'CHITCHAT',
+      name: '闲聊',
+    });
     await intentApi.deleteIntentDef(1);
     await intentApi.batchDeleteIntentDef([1, 2]);
     await nodeTypeApi.getNodeTypes();

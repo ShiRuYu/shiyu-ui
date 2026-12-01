@@ -5,19 +5,19 @@ import type {
 } from '#/adapter/vxe-table';
 import type { EducationExamApi } from '#/features/education/api';
 
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 
 import { Page, useVbenModal } from '@vben/common-ui';
 import { Plus } from '@vben/icons';
 
-import { NButton, NCard, NModal, NSelect, NSpace } from 'naive-ui';
+import { NButton, NCard, NModal, NPagination, NSelect, NSpace } from 'naive-ui';
 
 import { message } from '#/adapter/naive';
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
 import {
-  deleteExam,
+  deleteAdminExam,
+  getAdminExamList,
   getExamBySubject,
-  getExamList,
   getQuestionBySubjectGrade,
   publishExam,
   replaceExamComposition,
@@ -36,6 +36,18 @@ const compositionExam = ref<EducationExamApi.Exam | null>(null);
 const selectedQuestionIds = ref<number[]>([]);
 const questionOptions = ref<{ label: string; value: number }[]>([]);
 const savingComposition = ref(false);
+/** 组卷选题前端分页：NSelect 选项按页切片，避免一次渲染全部题目。 */
+const compositionPage = ref(1);
+const compositionPageSize = 50;
+const compositionPageCount = computed(() =>
+  Math.max(1, Math.ceil(questionOptions.value.length / compositionPageSize)),
+);
+const pagedQuestionOptions = computed(() =>
+  questionOptions.value.slice(
+    (compositionPage.value - 1) * compositionPageSize,
+    compositionPage.value * compositionPageSize,
+  ),
+);
 
 async function onCompose(row: EducationExamApi.Exam) {
   try {
@@ -55,6 +67,7 @@ async function onCompose(row: EducationExamApi.Exam) {
         value: question.id,
       }));
     selectedQuestionIds.value = [];
+    compositionPage.value = 1;
     compositionExam.value = row;
     compositionOpen.value = true;
   } catch (error) {
@@ -114,7 +127,7 @@ function onCreate() {
 }
 function onDelete(row: EducationExamApi.Exam) {
   const h = message.loading($t('common.deleting'), { duration: 0 });
-  deleteExam(row.id)
+  deleteAdminExam(row.id)
     .then(() => {
       message.success($t('ui.actionMessage.deleteSuccess', [row.name]));
       refreshGrid();
@@ -157,7 +170,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
           const subjectCode = formValues?.subjectCode;
           const result = subjectCode
             ? await getExamBySubject(subjectCode)
-            : await getExamList(page.currentPage, page.pageSize);
+            : await getAdminExamList(page.currentPage, page.pageSize);
           if (Array.isArray(result)) {
             return { items: result, total: result.length };
           }
@@ -194,9 +207,20 @@ function refreshGrid() {
             v-model:value="selectedQuestionIds"
             multiple
             filterable
-            :options="questionOptions"
+            :options="pagedQuestionOptions"
             placeholder="选择题目"
           />
+          <NPagination
+            v-if="questionOptions.length > compositionPageSize"
+            v-model:page="compositionPage"
+            :page-count="compositionPageCount"
+            :page-size="compositionPageSize"
+            :item-count="questionOptions.length"
+            size="small"
+          />
+          <div class="text-sm text-gray-400">
+            共 {{ questionOptions.length }} 道可选题目
+          </div>
           <NButton
             type="primary"
             :loading="savingComposition"

@@ -45,8 +45,8 @@ const [Modal, modalApi] = useVbenModal<IntentDefApi.IntentDefVO>({
         message.success('操作成功');
         modalApi.close();
         emit('success');
-      } catch (error) {
-        console.error(error);
+      } catch {
+        message.error('保存失败，请重试');
       } finally {
         modalApi.lock(false);
       }

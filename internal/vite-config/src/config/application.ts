@@ -40,7 +40,9 @@ function defineApplicationConfig(userConfigPromise?: DefineApplicationOptions) {
       isBuild,
       license: true,
       mode,
-      nitroMock: !isBuild,
+      // backend-mock 已删除（无 package.json、缺 ./error 与 utils，见 turbo.json
+      // 清理记录），Nitro mock 插件不再启用；需要 mock 时改走后端或新 mock 方案。
+      nitroMock: false,
       nitroMockOptions: {},
       print: !isBuild,
       printInfoMap: {

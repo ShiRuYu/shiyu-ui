@@ -75,11 +75,20 @@ export function useColumns(
 ): VxeTableGridColumns<EducationWrongQuestionApi.WrongQuestion> {
   return [
     { field: 'id', title: 'ID', width: 80 },
-    { field: 'questionId', title: '题目ID', width: 100 },
+    {
+      field: 'questionTitle',
+      title: $t('education.question.questionTitle'),
+      width: 260,
+    },
     {
       field: 'studentAnswer',
       title: $t('education.wrongQuestion.studentAnswer'),
-      width: 200,
+      width: 120,
+    },
+    {
+      field: 'correctAnswer',
+      title: $t('education.wrongQuestion.correctAnswer'),
+      width: 120,
     },
     {
       field: 'correctTimes',

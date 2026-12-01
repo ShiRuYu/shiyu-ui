@@ -1,4 +1,8 @@
 <script lang="ts" setup>
+import type {
+  AuthCodeModuleGroup,
+  AuthCodeResourceGroup,
+} from '#/features/iam/composables/use-auth-code-groups';
 import type { AuthCodeApi } from '#/features/iam/api';
 import type { SystemRoleApi } from '#/features/iam/api';
 
@@ -8,6 +12,7 @@ import { useVbenModal } from '@vben/common-ui';
 import { useUserStore } from '@vben/stores';
 
 import {
+  NAlert,
   NCheckbox,
   NCollapse,
   NCollapseItem,
@@ -19,21 +24,18 @@ import {
 
 import { message } from '#/adapter/naive';
 import {
+  filterAuthCodesByKeyword,
+  groupAuthCodesByModule,
+} from '#/features/iam/composables/use-auth-code-groups';
+import {
   getAuthCodeOptions,
   getRoleAuthCodes,
   replaceRoleAuthCodes,
 } from '#/features/iam/api';
 import { $t } from '#/locales';
 
-interface ResourceGroup {
-  resource: string;
-  children: AuthCodeApi.AuthCodeOption[];
-}
-
-interface ModuleGroup {
-  module: string;
-  resources: ResourceGroup[];
-}
+type ResourceGroup = AuthCodeResourceGroup<AuthCodeApi.AuthCodeOption>;
+type ModuleGroup = AuthCodeModuleGroup<AuthCodeApi.AuthCodeOption>;
 
 const role = shallowRef<SystemRoleApi.SystemRole>();
 const userStore = useUserStore();
@@ -47,35 +49,24 @@ const title = computed(() => {
   return `${$t('system.role.assignAuthCode')} - ${role.value?.name ?? ''}`;
 });
 
-const filteredOptions = computed(() => {
-  const value = keyword.value.trim().toLowerCase();
-  if (!value) return options.value;
-  return options.value.filter((item) =>
-    [item.name, item.code, item.module, item.resource, item.action].some(
-      (field) => field.toLowerCase().includes(value),
-    ),
+/** 角色所属租户与当前租户不一致时提示：读写都按角色自身租户走 */
+const tenantMismatch = computed(() => {
+  return (
+    role.value?.tenantId !== undefined &&
+    role.value?.tenantId !== null &&
+    userStore.currentTenantId !== null &&
+    userStore.currentTenantId !== undefined &&
+    role.value.tenantId !== userStore.currentTenantId
   );
 });
 
-const moduleGroups = computed<ModuleGroup[]>(() => {
-  const modules = new Map<string, Map<string, AuthCodeApi.AuthCodeOption[]>>();
-  filteredOptions.value.forEach((item) => {
-    const resources = modules.get(item.module) ?? new Map();
-    const resource = item.resource || '-';
-    const items = resources.get(resource) ?? [];
-    items.push(item);
-    resources.set(resource, items);
-    modules.set(item.module, resources);
-  });
+const filteredOptions = computed(() =>
+  filterAuthCodesByKeyword(options.value, keyword.value),
+);
 
-  return [...modules.entries()].map(([module, resources]) => ({
-    module,
-    resources: [...resources.entries()].map(([resource, children]) => ({
-      resource,
-      children,
-    })),
-  }));
-});
+const moduleGroups = computed<ModuleGroup[]>(() =>
+  groupAuthCodesByModule(filteredOptions.value),
+);
 
 const selectedCount = computed(() => selectedCodes.value.length);
 const totalCount = computed(() => options.value.length);
@@ -125,8 +116,8 @@ const [Modal, modalApi] = useVbenModal<SystemRoleApi.SystemRole>({
       );
       message.success($t('ui.actionMessage.operationSuccess'));
       modalApi.close();
-    } catch (error) {
-      console.error(error);
+    } catch {
+      // 请求失败由全局错误拦截器统一弹错，不在这里重复弹两遍。
     } finally {
       modalApi.lock(false);
     }
@@ -138,7 +129,9 @@ const [Modal, modalApi] = useVbenModal<SystemRoleApi.SystemRole>({
     keyword.value = '';
     loading.value = true;
     try {
-      tenantId.value = userStore.currentTenantId;
+      // 授权读写都按角色自身的租户走，不要用当前登录租户（P1-15）；
+      // 角色本身没有 tenantId 时才回落到当前租户。
+      tenantId.value = data?.tenantId ?? userStore.currentTenantId ?? null;
       const [allOptions, assignedCodes] = await Promise.all([
         getAuthCodeOptions(),
         data?.id && tenantId.value !== null
@@ -157,6 +150,10 @@ const [Modal, modalApi] = useVbenModal<SystemRoleApi.SystemRole>({
 <template>
   <Modal :title="title" class="w-[92vw] max-w-[720px]">
     <div class="space-y-3">
+      <NAlert v-if="tenantMismatch" type="warning">
+        该角色属于租户 {{ role?.tenantId }}，与当前登录租户不一致；
+        本次授权读取与保存均按角色所属租户处理。
+      </NAlert>
       <div class="flex items-center gap-3">
         <NInput
           v-model:value="keyword"

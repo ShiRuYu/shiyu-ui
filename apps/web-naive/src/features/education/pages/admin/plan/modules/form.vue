@@ -10,6 +10,7 @@ import { NButton } from 'naive-ui';
 import { useVbenForm } from '#/adapter/form';
 import { message } from '#/adapter/naive';
 import { createPlan, updatePlan } from '#/features/education/api';
+import { getApiErrorMessage } from '#/features/education/model';
 import { $t } from '#/locales';
 
 import { useSchema } from '../data';
@@ -46,15 +47,29 @@ const [Modal, modalApi] = useVbenModal<EducationPlanApi.StudyPlan>({
           '0',
         )}-${String(d.getDate()).padStart(2, '0')}`;
       }
+      // status/totalItems/completedItems/items are server-managed and not
+      // in the form; the keys stay undefined and are dropped on the wire,
+      // exactly as the old whole-FormValues submit.
+      const command: Omit<EducationPlanApi.StudyPlan, 'id'> = {
+        completedItems: data.completedItems,
+        endDate: data.endDate,
+        items: data.items,
+        name: data.name,
+        startDate: data.startDate,
+        status: data.status,
+        studentId: data.studentId,
+        totalItems: data.totalItems,
+      };
       try {
         await (formData.value?.id
-          ? updatePlan(formData.value.id, data)
-          : createPlan(data));
+          ? updatePlan(formData.value.id, command)
+          : createPlan(command));
         message.success($t('ui.actionMessage.operationSuccess'));
         modalApi.close();
         emit('success');
       } catch (error) {
         console.error(error);
+        message.error(getApiErrorMessage(error, '保存失败，请重试'));
       } finally {
         modalApi.lock(false);
       }

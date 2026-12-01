@@ -268,8 +268,9 @@ describe('conversation chat facade', () => {
     );
   });
 
-  it('shows Agent model chunks before completion without duplicating the final content', async () => {
+  it('waits for the whole Agent answer instead of rendering DELTA frames', async () => {
     const chunks: string[] = [];
+    const progress: string[] = [];
     consumeMock.mockImplementationOnce(
       async (
         _response: Response,
@@ -282,8 +283,9 @@ describe('conversation chat facade', () => {
           }),
         });
         onEvent({ data: JSON.stringify({ status: 'DELTA', content: 'hel' }) });
-        expect(chunks).toEqual(['hel']);
+        expect(chunks).toEqual([]);
         onEvent({ data: JSON.stringify({ status: 'DELTA', content: 'lo' }) });
+        expect(chunks).toEqual([]);
         onEvent({
           data: JSON.stringify({
             status: 'COMPLETED',
@@ -301,9 +303,11 @@ describe('conversation chat facade', () => {
         prompt: 'say hello',
       },
       (chunk) => chunks.push(chunk),
+      { onProgress: (message) => progress.push(message) },
     );
 
-    expect(chunks).toEqual(['hel', 'lo']);
+    expect(chunks).toEqual(['hello']);
+    expect(progress.length).toBeGreaterThan(0);
   });
 
   it('does not present a failed agent execution as a successful reply', async () => {

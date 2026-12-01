@@ -8,16 +8,6 @@ import { getStudentOptions } from '#/features/education/api';
 import { getKnowledgePointOptions } from '#/features/knowledge';
 import { $t } from '#/locales';
 
-export function useGridFormSchema(): VbenFormSchema[] {
-  return [
-    {
-      component: 'Input',
-      fieldName: 'knowledgeName',
-      label: $t('education.review.knowledgeName'),
-    },
-  ];
-}
-
 export function useSchema(): VbenFormSchema[] {
   return [
     {
@@ -111,6 +101,11 @@ export function useColumns(
       field: 'reviewDate',
       title: $t('education.review.reviewDate'),
       width: 120,
+    },
+    {
+      field: 'statusDesc',
+      title: $t('education.review.status'),
+      width: 100,
     },
     {
       field: 'resultScore',

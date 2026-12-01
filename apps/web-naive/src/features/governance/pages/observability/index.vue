@@ -80,11 +80,11 @@ onUnmounted(() => {
   <PlatformWorkspaceShell
     eyebrow="Runtime Observability"
     title="运行观测"
-    description="按 Run、Trace、模型、工具和租户查看执行链路、Token、成本与错误。"
+    description="按 Run、Trace、模型、工具和租户查看执行链路、Token、成本与错误。成功率按最近 50 条 Run 计算。"
     :metrics="[
       { label: '最近 Run', value: String(runs.length) },
       {
-        label: '成功率',
+        label: '成功率（最近 50 条）',
         value: successRate,
         tone: runs.length && successRate !== '100%' ? 'warning' : 'success',
       },

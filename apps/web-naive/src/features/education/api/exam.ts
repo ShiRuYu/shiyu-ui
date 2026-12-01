@@ -1,11 +1,8 @@
+import type { PageResult } from '../model';
+
 import { requestClient } from '#/shared/api/request';
 
 export namespace EducationExamApi {
-  export interface PageResult<T> {
-    items: T[];
-    total: number;
-  }
-
   export interface Exam {
     id: number;
     name: string;
@@ -93,7 +90,7 @@ async function getAvailableExams(
   pageSize = 10,
   subjectCode?: string,
 ) {
-  return requestClient.get<EducationExamApi.PageResult<EducationExamApi.Exam>>(
+  return requestClient.get<PageResult<EducationExamApi.Exam>>(
     '/api/education/exam/available',
     { params: { pageNum, pageSize, ...(subjectCode ? { subjectCode } : {}) } },
   );
@@ -104,17 +101,19 @@ async function getAvailableExamSummaries(
   pageSize = 10,
   subjectCode?: string,
 ) {
-  return requestClient.get<
-    EducationExamApi.PageResult<EducationExamApi.Summary>
-  >('/api/education/exam/available-summary', {
-    params: { pageNum, pageSize, ...(subjectCode ? { subjectCode } : {}) },
-  });
+  return requestClient.get<PageResult<EducationExamApi.Summary>>(
+    '/api/education/exam/available-summary',
+    {
+      params: { pageNum, pageSize, ...(subjectCode ? { subjectCode } : {}) },
+    },
+  );
 }
 
 async function getExamHistory(pageNum = 1, pageSize = 10) {
-  return requestClient.get<
-    EducationExamApi.PageResult<EducationExamApi.Summary>
-  >('/api/education/exam/history', { params: { pageNum, pageSize } });
+  return requestClient.get<PageResult<EducationExamApi.Summary>>(
+    '/api/education/exam/history',
+    { params: { pageNum, pageSize } },
+  );
 }
 
 async function getExamPaper(id: number) {
@@ -162,64 +161,14 @@ async function getExamResult(attemptId: number) {
   );
 }
 
-async function getExamList(pageNum = 1, pageSize = 10) {
-  return requestClient.get<EducationExamApi.PageResult<EducationExamApi.Exam>>(
-    '/api/education/exam',
-    {
-      params: { pageNum, pageSize },
-    },
-  );
-}
-
-async function getExamById(id: number) {
-  return requestClient.get<EducationExamApi.Exam>(`/api/education/exam/${id}`);
-}
-
-async function getExamBySubject(subjectCode: string) {
-  return requestClient.get<EducationExamApi.Exam[]>(
-    '/api/education/exam/subject',
-    {
-      params: { subjectCode },
-    },
-  );
-}
-
-async function getExamByTeacher(teacherId: number) {
-  return requestClient.get<EducationExamApi.Exam[]>(
-    '/api/education/exam/teacher',
-    {
-      params: { teacherId },
-    },
-  );
-}
-
-async function createExam(data: Partial<EducationExamApi.Exam>) {
-  return requestClient.post('/api/education/exam', data);
-}
-
-async function updateExam(id: number, data: Partial<EducationExamApi.Exam>) {
-  return requestClient.put(`/api/education/exam/${id}`, data);
-}
-
-async function deleteExam(id: number) {
-  return requestClient.delete(`/api/education/exam/${id}`);
-}
-
 export {
-  createExam,
-  deleteExam,
   getAvailableExams,
   getAvailableExamSummaries,
-  getExamById,
-  getExamBySubject,
-  getExamByTeacher,
   getExamDraft,
   getExamHistory,
-  getExamList,
   getExamPaper,
   getExamResult,
   saveExamDraft,
   startExamAttempt,
   submitExamAttempt,
-  updateExam,
 };

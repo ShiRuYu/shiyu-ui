@@ -4,8 +4,19 @@ import type { VbenFormSchema } from '#/adapter/form';
 import type { OnActionClickFn } from '#/adapter/vxe-table';
 import type { PlatformApi } from '#/features/model';
 
+import { useAccessStore } from '@vben/stores';
+
 import { z } from '#/adapter/form';
 import { $t } from '#/locales';
+
+/** 后端 PlatformCode 的 5 个已知码；写路径只允许这 5 个。 */
+export const PLATFORM_CODES = [
+  'OPENAI',
+  'DEEPSEEK',
+  'OPENROUTER',
+  'SILICON_FLOW',
+  'OLLAMA',
+] as const;
 
 export function useGridFormSchema(): VbenFormSchema[] {
   return [
@@ -33,7 +44,10 @@ export function useSchema(): VbenFormSchema[] {
         .min(1, $t('ui.formRules.required', [$t('system.platform.name')])),
     },
     {
-      component: 'Input',
+      component: 'Select',
+      componentProps: {
+        options: PLATFORM_CODES.map((code) => ({ label: code, value: code })),
+      },
       fieldName: 'code',
       label: $t('system.platform.code'),
       rules: z
@@ -76,6 +90,13 @@ export function useSchema(): VbenFormSchema[] {
         showPasswordOnClick: true,
         autocomplete: 'new-password',
       },
+      dependencies: {
+        resolve: ({ values }) => ({
+          // 勾选清除密钥时禁用输入，避免用户输入被静默覆盖。
+          disabled: Boolean(values.clearApiKey),
+        }),
+        triggerFields: ['clearApiKey'],
+      },
       fieldName: 'apiKey',
       label: $t('system.platform.apiKey'),
     },
@@ -115,12 +136,12 @@ export function useSchema(): VbenFormSchema[] {
       componentProps: {
         buttonStyle: 'solid',
         options: [
-          { label: $t('common.normal'), value: 1 },
-          { label: $t('common.disabled'), value: 0 },
+          { label: $t('common.normal'), value: '1' },
+          { label: $t('common.disabled'), value: '0' },
         ],
         optionType: 'button',
       },
-      defaultValue: 1,
+      defaultValue: '1',
       fieldName: 'status',
       label: $t('common.status'),
     },
@@ -162,6 +183,8 @@ export function useSchema(): VbenFormSchema[] {
 export function useColumns(
   onActionClick?: OnActionClickFn<PlatformApi.PlatformItem>,
 ): VxeTableGridColumns<PlatformApi.PlatformItem> {
+  const accessStore = useAccessStore();
+  const can = (code: string) => accessStore.accessCodes.includes(code);
   return [
     { field: 'id', title: 'ID', width: 80 },
     { field: 'name', title: $t('system.platform.name'), width: 150 },
@@ -171,8 +194,8 @@ export function useColumns(
       cellRender: {
         name: 'CellTag',
         options: [
-          { color: 'success', label: $t('common.normal'), value: 1 },
-          { color: 'error', label: $t('common.disabled'), value: 0 },
+          { color: 'success', label: $t('common.normal'), value: '1' },
+          { color: 'error', label: $t('common.disabled'), value: '0' },
         ],
       },
       field: 'status',
@@ -205,9 +228,10 @@ export function useColumns(
           {
             code: 'setDefault',
             label: $t('system.platform.setDefaultAction'),
+            show: () => can('agent:platform:set-default'),
           },
-          'edit',
-          'delete',
+          { code: 'edit', show: () => can('agent:platform:edit') },
+          { code: 'delete', show: () => can('agent:platform:delete') },
         ],
       },
       field: 'operation',

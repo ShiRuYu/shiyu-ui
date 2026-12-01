@@ -4,7 +4,6 @@ import type {
   VxeTableGridOptions,
 } from '#/adapter/vxe-table';
 import type { SystemRoleApi } from '#/features/iam/api';
-
 import { Page, useVbenModal } from '@vben/common-ui';
 import { Plus } from '@vben/icons';
 
@@ -66,6 +65,7 @@ function onDelete(row: SystemRoleApi.SystemRole) {
     })
     .catch(() => {
       hideLoading.destroy();
+      // 请求失败由全局错误拦截器统一弹错，不在这里重复弹两遍。
     });
 }
 
@@ -112,13 +112,14 @@ const [Grid, gridApi] = useVbenVxeGrid({
     proxyConfig: {
       ajax: {
         query: async ({ page }, formValues) => {
-          const query: Record<string, any> = Object.fromEntries(
-            Object.entries(formValues || {}).filter(
-              ([, v]) => v !== '' && v !== null && v !== undefined,
-            ),
-          );
-          query.pageNum = page.currentPage;
-          query.pageSize = page.pageSize;
+          // 查询参数以后端 RolePageRequest 为准：只有 name；分页传 page，
+          // 拦截器统一改写为 pageNum。
+          const query: SystemRoleApi.RoleListParams = {
+            page: page.currentPage,
+            pageSize: page.pageSize,
+          };
+          const name = String(formValues?.name ?? '').trim();
+          if (name) query.name = name;
           const data = await getRoleList(query);
           if (data && typeof data === 'object' && 'items' in data) {
             return { items: data.items, total: data.total };

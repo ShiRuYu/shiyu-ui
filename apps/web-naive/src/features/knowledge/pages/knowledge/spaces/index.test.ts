@@ -13,6 +13,10 @@ const api = vi.hoisted(() => ({
 }));
 
 vi.mock('#/features/knowledge/api', () => api);
+vi.mock('@vben/stores', () => ({
+  useAccessStore: () => ({ accessCodes: [] }),
+}));
+vi.mock('vue-router', () => ({ useRoute: () => ({ query: {} }) }));
 vi.mock('#/adapter/naive', () => ({ dialog: { warning: vi.fn() } }));
 vi.mock('#/store', () => ({
   useKnowledgeStore: () => ({

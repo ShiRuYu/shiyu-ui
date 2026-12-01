@@ -4,8 +4,10 @@ import { describe, expect, it, vi } from 'vitest';
 
 const mock = vi.hoisted(() => ({
   data: { agentId: 'agent-1', name: 'Agent' },
+  cancelExecution: vi.fn(),
   executeAgent: vi.fn(),
   executeAgentStream: vi.fn(),
+  listRunApprovals: vi.fn().mockResolvedValue([]),
   onOpenChange: undefined as ((open: boolean) => Promise<void>) | undefined,
 }));
 
@@ -18,8 +20,10 @@ vi.mock('@vben/common-ui', () => ({
   },
 }));
 vi.mock('#/features/agent/api', () => ({
+  cancelExecution: mock.cancelExecution,
   executeAgent: mock.executeAgent,
   executeAgentStream: mock.executeAgentStream,
+  listRunApprovals: mock.listRunApprovals,
 }));
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
 

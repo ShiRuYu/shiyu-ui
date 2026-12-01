@@ -1,5 +1,28 @@
 import { requestClient } from '#/shared/api/request';
 
+/**
+ * 文件上传限制（与后端 EmbeddedContentSecurityScanner 对齐）：
+ * 允许的后缀白名单，单文件上限 200MB；超限或后缀不在白名单会被后端拒绝。
+ */
+export const FILE_UPLOAD_ALLOWED_EXTENSIONS = [
+  'pdf',
+  'docx',
+  'md',
+  'markdown',
+  'txt',
+  'png',
+  'jpg',
+  'jpeg',
+  'gif',
+  'webp',
+] as const;
+
+export const FILE_UPLOAD_MAX_SIZE_MB = 200;
+
+export const FILE_UPLOAD_ACCEPT = FILE_UPLOAD_ALLOWED_EXTENSIONS.map(
+  (ext) => `.${ext}`,
+).join(',');
+
 export interface StoredFile {
   contentType: string;
   key: string;

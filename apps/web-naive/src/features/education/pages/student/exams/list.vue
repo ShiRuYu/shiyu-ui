@@ -21,6 +21,7 @@ import {
   NTag,
 } from 'naive-ui';
 
+import { message } from '#/adapter/naive';
 import {
   type EducationExamApi,
   getAvailableExamSummaries,
@@ -35,6 +36,8 @@ const router = useRouter();
 const exams = ref<EducationExamApi.Summary[]>([]);
 const history = ref<EducationExamApi.Summary[]>([]);
 const loading = ref(false);
+const loadFailed = ref(false);
+const historyLoadFailed = ref(false);
 const pageNum = ref(1);
 const pageSize = 9;
 const total = ref(0);
@@ -80,6 +83,7 @@ async function loadTypeMap() {
 
 async function loadExams() {
   loading.value = true;
+  loadFailed.value = false;
   try {
     const page = await getAvailableExamSummaries(
       pageNum.value,
@@ -90,15 +94,24 @@ async function loadExams() {
     total.value = page.total;
   } catch (error) {
     console.error('Failed to load exams:', error);
+    loadFailed.value = true;
+    message.error('考试列表加载失败，请重试');
   } finally {
     loading.value = false;
   }
 }
 
 async function loadHistory() {
-  const page = await getExamHistory(historyPage.value, pageSize);
-  history.value = page.items;
-  historyTotal.value = page.total;
+  historyLoadFailed.value = false;
+  try {
+    const page = await getExamHistory(historyPage.value, pageSize);
+    history.value = page.items;
+    historyTotal.value = page.total;
+  } catch (error) {
+    console.error('Failed to load exam history:', error);
+    historyLoadFailed.value = true;
+    message.error('考试记录加载失败，请重试');
+  }
 }
 
 function openExam(exam: EducationExamApi.Summary) {
@@ -213,7 +226,7 @@ watch(activeTab, (tab) => {
           v-if="!loading && exams.length === 0"
           class="py-20 text-center text-gray-400"
         >
-          当前没有可参加的考试
+          {{ loadFailed ? '考试列表加载失败，请重试' : '当前没有可参加的考试' }}
         </div>
         <NPagination
           v-if="total > pageSize"
@@ -253,7 +266,10 @@ watch(activeTab, (tab) => {
             </NCard>
           </NGi>
         </NGrid>
-        <NEmpty v-if="history.length === 0" description="暂无考试记录" />
+        <NEmpty
+          v-if="history.length === 0"
+          :description="historyLoadFailed ? '考试记录加载失败，请重试' : '暂无考试记录'"
+        />
         <NPagination
           v-if="historyTotal > pageSize"
           class="mt-4"

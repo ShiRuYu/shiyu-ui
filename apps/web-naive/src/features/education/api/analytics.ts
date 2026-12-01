@@ -1,43 +1,21 @@
+import type { components } from '#/shared/api/generated/schema';
+
 import { requestClient } from '#/shared/api/request';
 
+/**
+ * 分析层类型直接取已生成的 OpenAPI schema（`shared/api/generated/schema.ts`），
+ * 不再手写：后端线格式以快照为准。
+ */
 export namespace EducationAnalyticsApi {
-  export interface OverviewResponse {
-    totalStudyDays: number;
-    totalKnowledge: number;
-    masteredKnowledge: number;
-    totalQuestions: number;
-    accuracy: number;
-    weeklyHours: number;
-    streakDays: number;
-  }
-  export interface AbilityRadarResponse {
-    remember: number;
-    understand: number;
-    apply: number;
-    analyze: number;
-    evaluate: number;
-    create: number;
-  }
-  export interface WeakPointResponse {
-    knowledgeId: number;
-    knowledgeName: string;
-    subjectCode: string;
-    mastery: number;
-  }
-  export interface TrendResponse {
-    dates: string[];
-    studyRecords: number[];
-    masteredCount: number[];
-  }
-  export interface StudyRecord {
-    [key: string]: any;
-    id: number;
-    studentId: number;
-    knowledgeId: number;
-    studyTime: string;
-    duration: number;
-    score: number;
-  }
+  export type OverviewResponse = components['schemas']['OverviewResponse'];
+  export type AbilityRadarResponse =
+    components['schemas']['AbilityRadarResponse'];
+  export type WeakPointResponse = components['schemas']['WeakPointResponse'];
+  export type TrendResponse = components['schemas']['TrendResponse'];
+  export type StudyRecordResponse =
+    components['schemas']['StudyRecordResponse'];
+  export type StudyRecordRequest =
+    components['schemas']['StudyRecordRequest'];
 }
 
 async function getOverview(studentId: number) {
@@ -69,7 +47,7 @@ async function getTrend(studentId: number) {
 }
 
 async function getStudyRecords(studentId: number) {
-  return requestClient.get<EducationAnalyticsApi.StudyRecord[]>(
+  return requestClient.get<EducationAnalyticsApi.StudyRecordResponse[]>(
     '/api/education/analytics/records',
     { params: { studentId } },
   );
@@ -79,14 +57,14 @@ async function getStudyRecordsByKnowledge(
   studentId: number,
   knowledgeId: number,
 ) {
-  return requestClient.get<EducationAnalyticsApi.StudyRecord[]>(
+  return requestClient.get<EducationAnalyticsApi.StudyRecordResponse[]>(
     '/api/education/analytics/records/knowledge',
     { params: { studentId, knowledgeId } },
   );
 }
 
 async function createStudyRecord(
-  data: Omit<EducationAnalyticsApi.StudyRecord, 'id'>,
+  data: EducationAnalyticsApi.StudyRecordRequest,
 ) {
   return requestClient.post('/api/education/analytics/record-create', data);
 }

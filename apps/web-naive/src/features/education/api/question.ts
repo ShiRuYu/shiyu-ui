@@ -1,3 +1,5 @@
+import type { PageResult } from '../model';
+
 import { requestClient } from '#/shared/api/request';
 
 export namespace EducationQuestionApi {
@@ -28,7 +30,6 @@ export namespace EducationQuestionApi {
   }
   /** 题目 */
   export interface Question {
-    [key: string]: any;
     id: number;
     code?: string;
     type: string;
@@ -38,10 +39,12 @@ export namespace EducationQuestionApi {
     difficulty: number;
     abilityDimension?: string;
     title: string;
-    options?: string[];
+    /** 后端返回的 JSON 字符串，如 `["A. …", "B. …"]` */
+    options?: string;
     answer?: string;
     analysis?: string;
     tags?: string;
+    usedCount?: number;
   }
 }
 
@@ -67,13 +70,6 @@ export async function getWrongPracticeQuestions() {
   );
 }
 
-export async function checkPracticeAnswer(id: number, answer: string) {
-  return requestClient.post<EducationQuestionApi.PracticeCheck>(
-    `/api/education/student-learning/questions/${id}/check`,
-    { answer },
-  );
-}
-
 export async function submitPracticeAnswer(
   id: number,
   answer: string,
@@ -87,45 +83,25 @@ export async function submitPracticeAnswer(
 
 /** 分页获取题目 */
 export async function getAllQuestions(pageNum = 1, pageSize = 10) {
-  return requestClient.get<{
-    items: EducationQuestionApi.Question[];
-    total: number;
-  }>('/api/education/question', {
-    params: { pageNum, pageSize },
-  });
-}
-
-/** 获取题目详情 */
-export async function getQuestionById(id: number) {
-  return requestClient.get<EducationQuestionApi.Question>(
-    `/api/education/question/${id}`,
+  return requestClient.get<PageResult<EducationQuestionApi.Question>>(
+    '/api/education/question',
+    {
+      params: { pageNum, pageSize },
+    },
   );
 }
 
-/** 根据学科和年级获取题目 */
+/**
+ * 根据学科和年级获取题目。
+ * 年级为空时不传 grade（后端 grade 为 null 时不按年级过滤），不要传 0。
+ */
 export async function getQuestionBySubjectGrade(
   subjectCode: string,
-  grade: number,
+  grade?: number | null,
 ) {
   return requestClient.get<EducationQuestionApi.Question[]>(
     '/api/education/question/subject-grade',
-    { params: { subjectCode, grade } },
-  );
-}
-
-/** 根据难度获取题目 */
-export async function getQuestionByDifficulty(difficulty: number) {
-  return requestClient.get<EducationQuestionApi.Question[]>(
-    '/api/education/question/difficulty',
-    { params: { difficulty } },
-  );
-}
-
-/** 根据类型获取题目 */
-export async function getQuestionByType(type: string) {
-  return requestClient.get<EducationQuestionApi.Question[]>(
-    '/api/education/question/type',
-    { params: { type } },
+    { params: { subjectCode, ...(grade ? { grade } : {}) } },
   );
 }
 

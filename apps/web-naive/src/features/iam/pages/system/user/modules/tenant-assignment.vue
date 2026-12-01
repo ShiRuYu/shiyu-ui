@@ -6,6 +6,7 @@ import type { SystemUserApi } from '#/features/iam/api';
 import { computed, ref } from 'vue';
 
 import { useVbenModal } from '@vben/common-ui';
+import { useUserStore } from '@vben/stores';
 
 import { NButton, NEmpty, NSelect, NSpace, NSpin } from 'naive-ui';
 
@@ -24,6 +25,7 @@ interface AssignmentRow {
 }
 
 const emit = defineEmits<{ success: [] }>();
+const userStore = useUserStore();
 const user = ref<SystemUserApi.SystemUser>();
 const tenants = ref<SystemTenantApi.SystemTenant[]>([]);
 const rolesByTenant = ref<Record<number, SystemRoleApi.SystemRole[]>>({});
@@ -40,12 +42,20 @@ function flattenTenants(
   ]);
 }
 
-const tenantOptions = computed(() =>
-  flattenTenants(tenants.value).map((item) => ({
+const tenantOptions = computed(() => {
+  const all = flattenTenants(tenants.value);
+  // 仅展示当前管理员可管理的租户（登录时返回的租户列表）；
+  // 该列表为空时回落到全部，避免把分配入口整个锁死。
+  const manageableIds = new Set(userStore.tenants.map((item) => item.id));
+  const visible =
+    manageableIds.size > 0
+      ? all.filter((item) => manageableIds.has(item.id))
+      : all;
+  return visible.map((item) => ({
     label: item.name,
     value: item.id,
-  })),
-);
+  }));
+});
 const roleOptions = (tenantId: null | number) =>
   tenantId === null
     ? []

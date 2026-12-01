@@ -4,14 +4,21 @@ import type { VbenFormSchema } from '#/adapter/form';
 import type { OnActionClickFn } from '#/adapter/vxe-table';
 import type { SystemUserApi } from '#/features/iam/api';
 
-import { useAccessStore, useUserStore } from '@vben/stores';
+import { useAccessStore } from '@vben/stores';
 
 import { z } from '#/adapter/form';
+import { optionalStrongPasswordRule } from '#/features/iam/composables/password-strength';
+import {
+  useStatusColumn,
+  useStatusOptions,
+} from '#/features/iam/composables/use-status-options';
 import { getRolesForUserForm } from '#/features/iam/api';
 import { $t } from '#/locales';
 
 /**
  * 获取查询表单的字段配置
+ * 只保留后端 UserPageRequest 支持的 username：nickName/status 后端会静默忽略，
+ * 搜了等于没搜（P1-3，已核实后端 UserPageRequest 除分页外只有 username）。
  */
 export function useGridFormSchema(): VbenFormSchema[] {
   return [
@@ -20,34 +27,18 @@ export function useGridFormSchema(): VbenFormSchema[] {
       fieldName: 'username',
       label: $t('system.user.username'),
     },
-    {
-      component: 'Input',
-      fieldName: 'nickName',
-      label: $t('system.user.nickname'),
-    },
-    {
-      component: 'RadioGroup',
-      componentProps: {
-        buttonStyle: 'solid',
-        options: [
-          { label: $t('common.all'), value: '' },
-          { label: $t('common.normal'), value: '1' },
-          { label: $t('common.disabled'), value: '0' },
-        ],
-        optionType: 'button',
-      },
-      defaultValue: '',
-      fieldName: 'status',
-      label: $t('system.user.status'),
-    },
   ];
 }
 
 /**
  * 获取编辑表单的字段配置
+ * @param options.getTenantId 角色下拉按哪个租户取：编辑时用用户自身的 tenantId，
+ * 未指定时回落到当前租户（P2-11）。
  */
-export function useSchema(): VbenFormSchema[] {
-  const userStore = useUserStore();
+export function useSchema(options?: {
+  getTenantId?: () => number | null | undefined;
+}): VbenFormSchema[] {
+  const { radioOptions } = useStatusOptions();
   return [
     {
       component: 'Input',
@@ -76,6 +67,9 @@ export function useSchema(): VbenFormSchema[] {
       fieldName: 'password',
       label: $t('system.user.password'),
       defaultValue: '',
+      // 留空由系统生成随机密码；填了就必须符合与后端一致的强度规则
+      // （≥8 位且含字母和数字，后端文案：PASSWORD_STRENGTH_MESSAGE）。
+      rules: optionalStrongPasswordRule(),
       dependencies: {
         resolve: ({ values }) => ({ if: !values.id }),
         triggerFields: ['id'],
@@ -128,7 +122,7 @@ export function useSchema(): VbenFormSchema[] {
       componentProps: {
         allowClear: true,
         api: () => {
-          const tenantId = userStore.currentTenantId;
+          const tenantId = options?.getTenantId?.();
           if (tenantId === null || tenantId === undefined) {
             throw new Error('当前租户不可用');
           }
@@ -146,15 +140,28 @@ export function useSchema(): VbenFormSchema[] {
       component: 'RadioGroup',
       componentProps: {
         buttonStyle: 'solid',
-        options: [
-          { label: $t('common.normal'), value: '1' },
-          { label: $t('common.disabled'), value: '0' },
-        ],
+        options: radioOptions,
         optionType: 'button',
       },
       defaultValue: '1',
       fieldName: 'status',
       label: $t('system.user.status'),
+    },
+    {
+      component: 'RadioGroup',
+      componentProps: {
+        buttonStyle: 'solid',
+        options: [
+          { label: '保持原值', value: 'keep' },
+          { label: '已验证', value: 'true' },
+          { label: '未验证', value: 'false' },
+        ],
+        optionType: 'button',
+      },
+      defaultValue: 'keep',
+      fieldName: 'emailVerified',
+      label: '邮箱验证',
+      help: '留空=保持原值；未验证账号会被拒绝登录',
     },
     {
       component: 'Input',
@@ -245,17 +252,19 @@ export function useColumns(
       width: 80,
     },
     {
-      cellRender: {
-        name: 'CellTag',
-        options: [
-          { color: 'success', label: $t('common.normal'), value: '1' },
-          { color: 'error', label: $t('common.disabled'), value: '0' },
-        ],
+      // 未验证行给明显标记：红色加粗 + “未验证”文案（该账号登录会被后端拒绝）
+      className: ({ row }) =>
+        row.emailVerified === false ? 'font-semibold text-red-500' : '',
+      field: 'emailVerified',
+      formatter: ({ row }) => {
+        if (row.emailVerified === true) return '已验证';
+        if (row.emailVerified === false) return '未验证';
+        return '历史遗留';
       },
-      field: 'status',
-      title: $t('system.user.status'),
-      width: 100,
+      title: '邮箱验证',
+      width: 110,
     },
+    useStatusColumn<SystemUserApi.SystemUser>($t('system.user.status')),
     {
       field: 'createTime',
       title: $t('system.user.createTime'),

@@ -1,7 +1,9 @@
 {
   "source": [
-    "shiyu-ai/modules/domains/iam/implementation/src/main/resources/db/baseline/h2/seed/iam/02_auth.sql",
-    "shiyu-ai/modules/domains/iam/implementation/src/main/resources/db/baseline/h2/seed/iam/05_navigation.sql"
+    "shiyu-ai/modules/domains/iam/shiyu-iam-implementation/src/main/resources/db/baseline/h2/seed/iam/02_auth.sql",
+    "shiyu-ai/modules/domains/iam/shiyu-iam-implementation/src/main/resources/db/baseline/h2/seed/iam/05_navigation.sql",
+    "shiyu-ai/modules/business/education/shiyu-education-implementation/src/main/resources/db/baseline/h2/seed/education/02_navigation.sql",
+    "shiyu-ai/modules/applications/shiyu-platform-composition/src/main/resources/db/baseline/postgresql/education-seed.sql"
   ],
   "featureIds": [
     "feature:knowledge.spaces",

@@ -6,7 +6,7 @@ import type {
   KnowledgeEvaluationRunResult,
 } from '#/features/knowledge/api';
 
-import { h, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
+import { computed, h, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 
 import { Page } from '@vben/common-ui';
 
@@ -18,12 +18,15 @@ import {
   NForm,
   NFormItem,
   NInput,
+  NInputNumber,
   NModal,
   NSpace,
   NStatistic,
   useMessage,
 } from 'naive-ui';
 import { storeToRefs } from 'pinia';
+
+import { useAccessStore } from '@vben/stores';
 
 import { dialog } from '#/adapter/naive';
 import {
@@ -32,6 +35,7 @@ import {
   getKnowledgeEvaluations,
   runKnowledgeEvaluation,
 } from '#/features/knowledge/api';
+import { usePagedList } from '#/features/knowledge/composables';
 import KnowledgeEmptyState from '#/features/knowledge/ui/knowledge-empty-state.vue';
 import KnowledgeSpaceHeader from '#/features/knowledge/ui/knowledge-space-header.vue';
 import { useKnowledgeStore } from '#/store';
@@ -39,16 +43,20 @@ import { useKnowledgeStore } from '#/store';
 const message = useMessage();
 const store = useKnowledgeStore();
 const { activeSpaceId } = storeToRefs(store);
+const accessStore = useAccessStore();
+const canEditEvaluation = computed(() =>
+  accessStore.accessCodes.includes('knowledge:edit'),
+);
 const rows = ref<KnowledgeEvaluationCase[]>([]);
-const total = ref(0);
+const { clampPage, pagination: page, total } = usePagedList();
 const loading = ref(false);
 const saving = ref(false);
 const running = ref(false);
+const topK = ref(5);
 const runResult = ref<KnowledgeEvaluationRunResult>();
 const loadError = ref('');
 // Keep the empty state independent from the last run result card.
 const show = ref(false);
-const page = reactive({ pageNum: 1, pageSize: 10 });
 const formRef = ref<FormInst>();
 const form = reactive({ question: '', expectedDocIds: '', expectedAnswer: '' });
 let disposed = false;
@@ -75,12 +83,17 @@ async function load() {
   try {
     const result = await getKnowledgeEvaluations(
       spaceId,
-      page.pageNum,
+      page.page,
       page.pageSize,
     );
     if (disposed || requestId !== latestLoadRequest) return;
     rows.value = result.items;
     total.value = result.total;
+    // 删到页末后不把用户停在空页上。
+    if (clampPage()) {
+      await load();
+      return;
+    }
   } catch {
     if (disposed || requestId !== latestLoadRequest) return;
     loadError.value = '评测用例加载失败，请稍后重试';
@@ -94,7 +107,10 @@ async function runEvaluation() {
   if (!activeSpaceId.value) return;
   running.value = true;
   try {
-    runResult.value = await runKnowledgeEvaluation(activeSpaceId.value, 5);
+    runResult.value = await runKnowledgeEvaluation(
+      activeSpaceId.value,
+      topK.value,
+    );
     message.success('评测已完成');
   } catch {
     if (!disposed) message.error('评测运行失败，请稍后重试');
@@ -107,7 +123,12 @@ function openCreate() {
   show.value = true;
 }
 async function save() {
-  await formRef.value?.validate();
+  // validate() 抛错时直接 return，不让校验异常走到保存流程。
+  try {
+    await formRef.value?.validate();
+  } catch {
+    return;
+  }
   if (!activeSpaceId.value) return;
   saving.value = true;
   try {
@@ -164,14 +185,20 @@ const columns: DataTableColumns<KnowledgeEvaluationCase> = [
     title: '操作',
     width: 100,
     render: (row) =>
-      h(
-        NButton,
-        { size: 'small', type: 'error', onClick: () => remove(row) },
-        { default: () => '删除' },
-      ),
+      canEditEvaluation.value
+        ? h(
+            NButton,
+            { size: 'small', type: 'error', onClick: () => remove(row) },
+            { default: () => '删除' },
+          )
+        : '-',
   },
 ];
-watch(activeSpaceId, () => void load());
+watch(activeSpaceId, () => {
+  // 空间切换时清空上个空间的评测结果，避免旧结果误导。
+  runResult.value = undefined;
+  void load();
+});
 
 onMounted(async () => {
   try {
@@ -198,7 +225,16 @@ onUnmounted(() => {
       {{ loadError }}
     </NAlert>
     <NCard :bordered="false">
-      <div class="mb-4 flex justify-end">
+      <div class="mb-4 flex flex-wrap items-center justify-end gap-3">
+        <div class="flex items-center gap-2 text-sm">
+          <span class="text-muted-foreground">TopK</span>
+          <NInputNumber
+            v-model:value="topK"
+            :min="1"
+            :max="20"
+            class="w-24"
+          />
+        </div>
         <NSpace>
           <NButton
             :loading="running"
@@ -223,18 +259,18 @@ onUnmounted(() => {
         :data="rows"
         :loading="loading"
         :pagination="{
-          page: page.pageNum,
+          page: page.page,
           pageSize: page.pageSize,
           itemCount: total,
           showSizePicker: true,
           pageSizes: [10, 20, 50],
           onChange: (value: number) => {
-            page.pageNum = value;
+            page.page = value;
             load();
           },
           onUpdatePageSize: (value: number) => {
             page.pageSize = value;
-            page.pageNum = 1;
+            page.page = 1;
             load();
           },
         }"
@@ -254,16 +290,49 @@ onUnmounted(() => {
         <div class="grid gap-4 sm:grid-cols-3">
           <NStatistic
             label="Recall@K"
-            :value="`${(runResult.recallAtK * 100).toFixed(1)}%`"
+            :value="`${((runResult.recallAtK ?? 0) * 100).toFixed(1)}%`"
           />
-          <NStatistic label="MRR" :value="runResult.mrr.toFixed(3)" />
+          <NStatistic
+            label="MRR"
+            :value="(runResult.mrr ?? 0).toFixed(3)"
+          />
           <NStatistic
             label="引用命中率"
-            :value="`${(runResult.citationAccuracy * 100).toFixed(1)}%`"
+            :value="`${((runResult.citationAccuracy ?? 0) * 100).toFixed(1)}%`"
           />
         </div>
         <div class="mt-4 text-xs text-muted-foreground">
           共执行 {{ runResult.caseCount }} 个用例，TopK={{ runResult.topK }}
+        </div>
+        <div v-if="runResult.cases?.length" class="mt-4 space-y-2">
+          <div
+            v-for="item in runResult.cases"
+            :key="item.caseId"
+            class="rounded-lg border p-3 text-sm"
+          >
+            <div class="font-medium">{{ item.question }}</div>
+            <div
+              class="mt-2 grid gap-2 text-xs text-muted-foreground sm:grid-cols-3"
+            >
+              <span
+                >Recall@K
+                {{ ((item.recallAtK ?? 0) * 100).toFixed(1) }}%</span
+              >
+              <span>MRR {{ (item.reciprocalRank ?? 0).toFixed(3) }}</span>
+              <span
+                >引用准确率
+                {{ ((item.citationAccuracy ?? 0) * 100).toFixed(1) }}%</span
+              >
+            </div>
+            <div class="mt-1 text-xs text-muted-foreground">
+              返回文档：{{
+                item.returnedDocumentIds.join(', ') || '-'
+              }}
+              · 期望文档：{{
+                item.expectedDocumentIds.join(', ') || '-'
+              }}
+            </div>
+          </div>
         </div>
       </NCard>
     </NCard>

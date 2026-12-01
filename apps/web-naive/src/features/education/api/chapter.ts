@@ -3,7 +3,6 @@ import { requestClient } from '#/shared/api/request';
 export namespace EducationChapterApi {
   /** 章节 */
   export interface Chapter {
-    [key: string]: any;
     id: number;
     textbookId: number;
     parentId: null | number;
@@ -11,13 +10,6 @@ export namespace EducationChapterApi {
     chapterOrder: number;
     children: Chapter[] | null;
   }
-}
-
-/** 获取章节详情 */
-export async function getChapterById(id: number) {
-  return requestClient.get<EducationChapterApi.Chapter>(
-    `/api/education/chapter/${id}`,
-  );
 }
 
 /** 获取教材所有章节（平铺） */

@@ -24,6 +24,8 @@ import {
 } from 'naive-ui';
 import { storeToRefs } from 'pinia';
 
+import { useAccessStore } from '@vben/stores';
+
 import { dialog } from '#/adapter/naive';
 import {
   createKnowledgePoint,
@@ -35,6 +37,7 @@ import {
   replaceKnowledgePointDocuments,
   updateKnowledgePoint,
 } from '#/features/knowledge/api';
+import { usePagedList } from '#/features/knowledge/composables';
 import KnowledgeEmptyState from '#/features/knowledge/ui/knowledge-empty-state.vue';
 import KnowledgeSpaceHeader from '#/features/knowledge/ui/knowledge-space-header.vue';
 import { useKnowledgeStore } from '#/store';
@@ -43,13 +46,18 @@ const router = useRouter();
 const message = useMessage();
 const store = useKnowledgeStore();
 const { activeSpaceId, difficultyScale } = storeToRefs(store);
+const accessStore = useAccessStore();
+const canDeletePoint = computed(() =>
+  accessStore.accessCodes.includes('knowledge:delete'),
+);
 const rows = ref<KnowledgePoint[]>([]);
-const total = ref(0);
+const { clampPage, pagination, total } = usePagedList();
 const keyword = ref('');
 const loading = ref(false);
 const loadError = ref('');
 const saving = ref(false);
 const showDrawer = ref(false);
+const scaleLoadFailed = ref(false);
 const editing = ref<KnowledgePoint>();
 const formRef = ref<FormInst>();
 const selectedDocumentIds = ref<number[]>([]);
@@ -57,7 +65,6 @@ const relationType = ref('RELATED');
 const documentOptions = ref<Array<{ label: string; value: number }>>([]);
 const documentOptionsLoading = ref(false);
 const relationSaving = ref(false);
-const pagination = reactive({ page: 1, pageSize: 10 });
 let disposed = false;
 let latestLoadRequest = 0;
 let latestOpenRequest = 0;
@@ -123,6 +130,11 @@ async function load() {
     if (disposed || requestId !== latestLoadRequest) return;
     rows.value = result.items;
     total.value = result.total;
+    // 删到页末后不把用户停在空页上。
+    if (clampPage()) {
+      await load();
+      return;
+    }
   } catch {
     if (disposed || requestId !== latestLoadRequest) return;
     loadError.value = '知识条目加载失败，请稍后重试';
@@ -133,6 +145,8 @@ async function load() {
 async function open(row?: KnowledgePoint) {
   const requestId = ++latestOpenRequest;
   editing.value = row;
+  // 打开抽屉时再判断量表状态：有空间但量表为空，说明量表加载失败。
+  scaleLoadFailed.value = !!activeSpaceId.value && !difficultyScale.value;
   Object.assign(
     form,
     row
@@ -342,12 +356,13 @@ const columns: DataTableColumns<KnowledgePoint> = [
           },
           { default: () => '关系' },
         ),
-        h(
-          NButton,
-          { size: 'small', type: 'error', onClick: () => remove(row) },
-          { default: () => '删除' },
-        ),
-      ]),
+        canDeletePoint.value &&
+          h(
+            NButton,
+            { size: 'small', type: 'error', onClick: () => remove(row) },
+            { default: () => '删除' },
+          ),
+      ].filter(Boolean)),
   },
 ];
 watch(activeSpaceId, () => {
@@ -479,6 +494,9 @@ onUnmounted(() => {
               clearable
               :options="difficultyOptions"
             />
+            <div v-if="scaleLoadFailed" class="mt-1 text-xs text-warning">
+              难度量表未加载，请稍后重试或直接联系管理员。
+            </div>
           </NFormItem>
           <NFormItem label="标签">
             <NInput

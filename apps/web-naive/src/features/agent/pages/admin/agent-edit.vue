@@ -43,6 +43,7 @@ import { getNodeTypes } from '#/features/agent/api';
 import {
   activateVersion,
   archiveVersion,
+  copyVersion,
   createVersion,
   deleteVersion,
   getVersionList,
@@ -92,6 +93,10 @@ const loadingVersions = ref(false);
 const showCreateVersion = ref(false);
 const newVersionNumber = ref('');
 const newVersionDesc = ref('');
+// Version number (e.g. "v1.0.0") the backend reports as currently active
+// for this Agent (`AgentVO.currentVersion`); shown as “当前生效版”.
+const currentVersionNumber = ref('');
+const copyingDraft = ref(false);
 
 // Graph form
 const loading = ref(false);
@@ -161,6 +166,7 @@ async function loadCondEdgeIntentOptions() {
     }));
   } catch {
     condEdgeIntentOptions.value = [];
+    message.warning('意图编码字典加载失败，映射值需手动输入');
   }
 }
 
@@ -168,6 +174,30 @@ const selectedVersionInfo = computed(() => {
   if (!selectedVersionId.value) return null;
   return versionMap.value[selectedVersionId.value] || null;
 });
+
+/** Only DRAFT (status 0) versions accept graph writes on the backend. */
+const isDraftSelected = computed(
+  () => selectedVersionInfo.value?.status === 0,
+);
+
+/** Request id guarding loadGraph against out-of-order responses. */
+let loadGraphRequestId = 0;
+/**
+ * How many upcoming version selections are programmatic (loadVersions /
+ * create / activate / revert) and must skip the dirty-confirm. Consumed by
+ * the watcher itself: a plain boolean reset synchronously after assignment
+ * would already be false when the async watcher runs.
+ */
+const suppressVersionSwitchConfirm = ref(0);
+const graphLoadError = ref('');
+const graphLoadFailed = ref(false);
+
+/** Programmatic version selection that skips the dirty-confirm once. */
+function selectVersionId(id: null | number) {
+  if (selectedVersionId.value === id) return;
+  suppressVersionSwitchConfirm.value += 1;
+  selectedVersionId.value = id;
+}
 
 const statusOptions = [
   { label: $t('agent.adminEditEnabled'), value: 1 },
@@ -249,7 +279,7 @@ async function loadAgentOptions() {
     const opts = (await getAdminAgentListAll()) || [];
     agentOptions.value = opts.map((o: any) => ({ label: o.name, value: o.id }));
   } catch {
-    // ignore
+    message.error('Agent 列表加载失败，请稍后重试');
   } finally {
     loadingOptions.value = false;
   }
@@ -272,16 +302,18 @@ async function loadAgentDetail(id: number) {
     setTabTitle(agentName.value);
     agentDescription.value = detail.description || '';
     agentStatus.value = detail.status ?? 1;
+    currentVersionNumber.value = detail.currentVersion || '';
     savedInfoFingerprint.value = infoFingerprint.value;
     await loadVersions();
   } catch (error) {
+    message.error('Agent 详情加载失败，请稍后重试');
     console.error('Failed to load agent detail', error);
   } finally {
     loadingAgent.value = false;
   }
 }
 
-async function loadVersions() {
+async function loadVersions(preferredVersionId?: number) {
   if (!agentId.value) return;
   loadingVersions.value = true;
   try {
@@ -298,14 +330,24 @@ async function loadVersions() {
         value: v.id,
       };
     });
-    const published = list.find((v) => v.status === 1 /* PUBLISHED */);
-    if (published) {
-      selectedVersionId.value = published.id;
+    if (
+      preferredVersionId &&
+      list.some((v) => v.id === preferredVersionId)
+    ) {
+      selectVersionId(preferredVersionId);
     } else {
+      // Default to a draft: saving to a published version always fails on
+      // the backend (`getDraftVersionOrThrow`). Fall back to the current
+      // (active) version, then the latest one.
+      const draft = list.find((v) => v.status === 0 /* DRAFT */);
+      const current = currentVersionNumber.value
+        ? list.find((v) => v.versionNumber === currentVersionNumber.value)
+        : undefined;
       const lastVersion = list.at(-1);
-      if (lastVersion) selectedVersionId.value = lastVersion.id;
+      selectVersionId((draft ?? current ?? lastVersion)?.id ?? null);
     }
   } catch (error) {
+    message.error('版本列表加载失败，请稍后重试');
     console.error('Failed to load versions', error);
   } finally {
     loadingVersions.value = false;
@@ -323,14 +365,25 @@ function statusLabel(s: number): string {
 
 // --------------- Version switch ---------------
 
-watch(selectedVersionId, async (newId) => {
-  if (newId) {
-    await loadGraph();
-  } else {
+watch(selectedVersionId, async (newId, oldId) => {
+  if (!newId) {
     formNodes.value = [];
     formEdges.value = [];
     canvasPositions.value = {};
+    return;
   }
+  if (suppressVersionSwitchConfirm.value > 0) {
+    suppressVersionSwitchConfirm.value -= 1;
+  } else if (isDirty.value && oldId) {
+    // The router guard only blocks leaving the page, not switching versions.
+    // Confirm first; on cancel, restore the previous selection.
+    // oxlint-disable-next-line eslint/no-alert
+    if (!window.confirm($t('agent.adminEditUnsavedConfirm'))) {
+      selectVersionId(oldId);
+      return;
+    }
+  }
+  await loadGraph();
 });
 
 // --------------- New agent ---------------
@@ -380,15 +433,20 @@ async function handleSaveAgent() {
 
 async function loadGraph() {
   if (!agentId.value || !selectedVersionId.value) return;
+  const requestId = ++loadGraphRequestId;
+  const versionId = selectedVersionId.value;
   loading.value = true;
-  formNodes.value = [];
-  formEdges.value = [];
-  canvasPositions.value = {};
-  startNode.value = '';
-  endNode.value = '';
+  graphLoadFailed.value = false;
+  graphLoadError.value = '';
   try {
-    const detail = await getGraphConfig(agentId.value, selectedVersionId.value);
+    const detail = await getGraphConfig(agentId.value, versionId);
+    if (requestId !== loadGraphRequestId) return;
     if (!detail?.graphConfig) {
+      formNodes.value = [];
+      formEdges.value = [];
+      canvasPositions.value = {};
+      startNode.value = '';
+      endNode.value = '';
       savedGraphFingerprint.value = graphFingerprint.value;
       return;
     }
@@ -398,23 +456,30 @@ async function loadGraph() {
     startNode.value = parsed.startNode;
     endNode.value = parsed.endNode;
     try {
-      const rawCanvas = await getCanvasConfig(
-        agentId.value,
-        selectedVersionId.value,
-      );
+      const rawCanvas = await getCanvasConfig(agentId.value, versionId);
+      if (requestId !== loadGraphRequestId) return;
       const value =
         typeof rawCanvas === 'string'
           ? JSON.parse(rawCanvas || '{}')
           : rawCanvas;
       canvasPositions.value = value?.positions || {};
     } catch {
-      canvasPositions.value = {};
+      // Canvas positions are auxiliary: keep the previous positions and
+      // let the graph itself load; a failed canvas fetch must not wipe them.
+      message.warning('画布位置加载失败，已保留当前布局');
     }
     savedGraphFingerprint.value = graphFingerprint.value;
-  } catch {
-    // ignore load errors for new/empty versions
+  } catch (error) {
+    if (requestId !== loadGraphRequestId) return;
+    // Never reset the fingerprint or clear the canvas on failure: the
+    // failed load is not an empty graph, and saving afterwards would
+    // overwrite the real graph with an empty one.
+    graphLoadFailed.value = true;
+    graphLoadError.value = '图配置加载失败，当前画布为加载前的内容，请重试';
+    message.error('图配置加载失败，请重试');
+    console.error('Failed to load graph', error);
   } finally {
-    loading.value = false;
+    if (requestId === loadGraphRequestId) loading.value = false;
   }
 }
 
@@ -430,6 +495,25 @@ function buildGraphConfig(): AgentGraphApi.GraphConfigRequest {
 
 async function handleSaveGraph() {
   if (!agentId.value || !selectedVersionId.value) return;
+  if (!isDraftSelected.value) {
+    message.error('当前版本不是草稿，无法保存；请先复制为草稿');
+    return;
+  }
+  // Frontend check against the real node types: the backend graph validator
+  // does not check nodeType, and the old tests used INPUT/OUTPUT, which are
+  // not among the 13 built-in codes (e.g. LLM_CALL/OUTPUT_FORMAT).
+  const knownTypes = new Set(nodeTypesMeta.value.map((nt) => nt.code));
+  const unknown = formNodes.value.filter(
+    (node) => node.nodeType && !knownTypes.has(node.nodeType),
+  );
+  if (unknown.length > 0) {
+    message.error(
+      `存在未知节点类型，无法保存：${unknown
+        .map((node) => `${node.id}(${node.nodeType})`)
+        .join('、')}`,
+    );
+    return;
+  }
   saving.value = true;
   try {
     await updateGraphConfig(
@@ -437,12 +521,16 @@ async function handleSaveGraph() {
       selectedVersionId.value,
       buildGraphConfig(),
     );
-    if (selectedVersionId.value) {
-      await updateCanvasConfig(
-        agentId.value,
-        selectedVersionId.value,
-        JSON.stringify({ positions: canvasPositions.value }),
-      );
+    // Two-step save: the graph and the canvas are separate writes. If the
+    // canvas write fails, the graph is already saved — say so explicitly and
+    // keep the canvas dirty so a retry only re-saves the canvas.
+    try {
+      await updateCanvasConfig(agentId.value, selectedVersionId.value, {
+        positions: canvasPositions.value,
+      });
+    } catch {
+      message.error('图已保存，但画布位置保存失败，请点击“保存 Graph”重试画布');
+      return;
     }
     message.success($t('agent.adminEditGraphSaved'));
     savedGraphFingerprint.value = graphFingerprint.value;
@@ -464,7 +552,7 @@ async function handleValidate() {
     validationResult.value = result;
     showValidateResult.value = true;
   } catch {
-    // error handled by interceptor
+    message.error('校验请求失败，请重试');
   }
 }
 
@@ -615,9 +703,14 @@ function confirmCondEdge() {
     message.warning($t('agent.adminEditSelectSourceAndTarget'));
     return;
   }
+  // A conditional edge needs exactly one of default target / mapping.
+  if (!condEdgeIsDefault.value && !condEdgeMapping.value) {
+    message.warning('条件连线需要选择默认目标或填写映射值（二选一）');
+    return;
+  }
   const suffix = condEdgeIsDefault.value
     ? 'cond_default'
-    : `cond_${condEdgeMapping.value || 'unknown'}`;
+    : `cond_${condEdgeMapping.value}`;
   const id = `${condEdgeSource.value}->${condEdgeTarget.value}__${suffix}`;
   const edge = {
     id,
@@ -635,6 +728,35 @@ function confirmCondEdge() {
     formEdges.value.some((item) => item.id === edge.id)
   ) {
     message.warning($t('agent.graphConditionalEdgeExists'));
+    return;
+  }
+  // Same source + same mapping pointing at a different target is a duplicate
+  // route, not a new edge.
+  if (
+    isNewCondEdge.value &&
+    !condEdgeIsDefault.value &&
+    formEdges.value.some(
+      (item) =>
+        item.edgeType === 'conditional' &&
+        item.source === edge.source &&
+        item.conditionMapping === edge.conditionMapping &&
+        item.target !== edge.target,
+    )
+  ) {
+    message.warning('相同映射已存在指向其他目标的连线，请先删除旧连线');
+    return;
+  }
+  if (
+    isNewCondEdge.value &&
+    condEdgeIsDefault.value &&
+    formEdges.value.some(
+      (item) =>
+        item.edgeType === 'conditional' &&
+        item.source === edge.source &&
+        item.isDefault === true,
+    )
+  ) {
+    message.warning('该节点已有默认目标连线');
     return;
   }
   if (isNewCondEdge.value) {
@@ -665,7 +787,7 @@ function deleteEditingEdge() {
 async function handleCreateVersion() {
   if (!agentId.value || !newVersionNumber.value) return;
   try {
-    await createVersion(agentId.value, {
+    const created = await createVersion(agentId.value, {
       versionNumber: newVersionNumber.value,
       description: newVersionDesc.value,
     });
@@ -673,9 +795,33 @@ async function handleCreateVersion() {
     showCreateVersion.value = false;
     newVersionNumber.value = '';
     newVersionDesc.value = '';
-    await loadVersions();
+    await loadVersions(created?.id);
   } catch {
     message.error($t('agent.adminEditVersionCreateFailed'));
+  }
+}
+
+/** Copy the selected (non-draft) version into a new draft for editing. */
+async function handleCopyAsDraft() {
+  if (!agentId.value || !selectedVersionId.value || !selectedVersionInfo.value)
+    return;
+  if (copyingDraft.value) return;
+  copyingDraft.value = true;
+  try {
+    const created = await copyVersion(
+      agentId.value,
+      selectedVersionId.value,
+      {
+        versionNumber: `${selectedVersionInfo.value.versionNumber}-draft`,
+        description: `复制自 ${selectedVersionInfo.value.versionNumber}`,
+      },
+    );
+    message.success('已复制为草稿');
+    await loadVersions(created?.id);
+  } catch {
+    message.error('复制为草稿失败，请检查版本号是否已存在后重试');
+  } finally {
+    copyingDraft.value = false;
   }
 }
 
@@ -689,7 +835,7 @@ async function handlePublish() {
   try {
     await publishVersion(agentId.value, selectedVersionId.value);
     message.success($t('agent.adminEditVersionPublished'));
-    await loadVersions();
+    await loadVersions(selectedVersionId.value);
   } catch {
     message.error($t('agent.adminEditVersionPublishFailed'));
   }
@@ -697,9 +843,15 @@ async function handlePublish() {
 
 async function handleActivate() {
   if (!agentId.value || !selectedVersionId.value) return;
+  const activatedId = selectedVersionId.value;
   try {
     await activateVersion(agentId.value, selectedVersionId.value);
     message.success($t('agent.adminEditVersionActivated'));
+    // Refresh so the “当前生效版” marker and the version list reflect the
+    // new active version, and keep the activated version selected.
+    currentVersionNumber.value =
+      selectedVersionInfo.value?.versionNumber ?? currentVersionNumber.value;
+    await loadVersions(activatedId);
   } catch {
     message.error($t('agent.adminEditVersionActivateFailed'));
   }
@@ -710,7 +862,7 @@ async function handleArchive() {
   try {
     await archiveVersion(agentId.value, selectedVersionId.value);
     message.success($t('agent.adminEditVersionArchived'));
-    await loadVersions();
+    await loadVersions(selectedVersionId.value);
   } catch {
     message.error($t('agent.adminEditVersionArchiveFailed'));
   }
@@ -732,7 +884,7 @@ async function loadNodeTypes() {
   try {
     nodeTypesMeta.value = (await getNodeTypes()) || [];
   } catch {
-    // ignore
+    message.error('节点类型加载失败，节点类型校验将不可用，请稍后重试');
   }
 }
 
@@ -844,11 +996,14 @@ function openDebug() {
                   :selected-info="selectedVersionInfo"
                   :status-label="statusLabel"
                   :versions="versions"
+                  :current-version="currentVersionNumber"
+                  :copying-draft="copyingDraft"
                   @activate="handleActivate"
                   @archive="handleArchive"
                   @create="handleCreateVersion"
                   @delete="handleDeleteVersion"
                   @publish="handlePublish"
+                  @copy-draft="handleCopyAsDraft"
                 />
               </NCollapseItem>
             </NCollapse>
@@ -885,7 +1040,7 @@ function openDebug() {
               </NButton>
               <NButton
                 v-if="!readonly"
-                :disabled="!selectedVersionId"
+                :disabled="!selectedVersionId || !isDraftSelected"
                 :loading="saving"
                 size="small"
                 type="primary"
@@ -893,7 +1048,25 @@ function openDebug() {
               >
                 {{ $t('agent.adminEditSaveGraph') }}
               </NButton>
+              <span
+                v-if="
+                  selectedVersionId && !isDraftSelected && !readonly
+                "
+                class="text-xs text-amber-600"
+              >
+                当前版本不是草稿，无法保存；请先复制为草稿
+              </span>
             </NSpace>
+
+            <div
+              v-if="graphLoadFailed"
+              class="flex items-center gap-2 border-b bg-red-50 px-2 py-1 text-xs text-red-600"
+            >
+              <span>{{ graphLoadError }}</span>
+              <NButton size="tiny" type="error" @click="loadGraph">
+                重试加载
+              </NButton>
+            </div>
 
             <!-- Form content area -->
             <div
