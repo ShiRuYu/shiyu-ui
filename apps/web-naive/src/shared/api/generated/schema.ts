@@ -5121,70 +5121,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  '/api/model/media/image/generate': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post: operations['generate'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/model/media/image/understand': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post: operations['understand'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/model/media/translate': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post: operations['translate'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/model/media/tts': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post: operations['tts'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   '/api/model/model-configurations': {
     parameters: {
       query?: never;
@@ -6446,6 +6382,7 @@ export interface components {
     BaseNode: {
       config?: components['schemas']['NodeConfig'];
       executionHistoryService?: components['schemas']['ExecutionHistoryService'];
+      executionPolicy?: components['schemas']['NodeExecutionPolicy'];
       requiredInputs?: components['schemas']['NodeInputParam'][];
     };
     BeginRequest: {
@@ -7245,11 +7182,6 @@ export interface components {
       /** @description 新密码 */
       newPassword: string;
     };
-    GenerateRequest: {
-      format?: string;
-      prompt?: string;
-      provider?: string;
-    };
     GenerationEvent: {
       /** Format: date-time */
       createdAt?: string;
@@ -7426,20 +7358,6 @@ export interface components {
       name?: string;
       value?: string;
     };
-    ImageRequest: {
-      imageBase64?: string;
-      instruction?: string;
-      mimeType?: string;
-      provider?: string;
-    };
-    ImageResult: {
-      /** Format: int32 */
-      height?: number;
-      mimeType?: string;
-      objectKey?: string;
-      /** Format: int32 */
-      width?: number;
-    };
     ImportRequest: {
       content?: string;
       format?: string;
@@ -7604,6 +7522,8 @@ export interface components {
       captchaKey?: string;
       /** @description 邮箱（注册时必填） */
       email?: string;
+      /** @description 邮箱验证码（注册时必填） */
+      emailCode?: string;
       /** @description 密码 */
       password: string;
       /** @description 手机号 */
@@ -7707,7 +7627,8 @@ export interface components {
       id?: string;
       /** @enum {string} */
       origin?: 'RULE' | 'DOMAIN' | 'MODEL';
-      relationType?: string;
+      /** @enum {string} */
+      relationType?: 'after' | 'before' | 'about' | 'similar' | 'causes';
       sourceNodeId?: string;
       targetNodeId?: string;
       tenantId?: components['schemas']['TenantId'];
@@ -7985,6 +7906,7 @@ export interface components {
       /** Format: int64 */
       timeout?: number;
     };
+    NodeExecutionPolicy: unknown;
     NodeInputParam: {
       defaultValue?: unknown;
       description?: string;
@@ -8879,14 +8801,6 @@ export interface components {
       /** Format: int32 */
       code?: number;
       data?: components['schemas']['HybridRecommendResponse'];
-      error?: string;
-      message?: string;
-      success?: boolean;
-    };
-    ResultImageResult: {
-      /** Format: int32 */
-      code?: number;
-      data?: components['schemas']['ImageResult'];
       error?: string;
       message?: string;
       success?: boolean;
@@ -10068,14 +9982,6 @@ export interface components {
       message?: string;
       success?: boolean;
     };
-    ResultVisionResult: {
-      /** Format: int32 */
-      code?: number;
-      data?: components['schemas']['VisionResult'];
-      error?: string;
-      message?: string;
-      success?: boolean;
-    };
     ResultVoid: {
       /** Format: int32 */
       code?: number;
@@ -10660,26 +10566,16 @@ export interface components {
         | 'COMPLETED'
         | 'NOT_EXECUTED'
         | 'REJECTED'
-        | 'EXPIRED';
+        | 'EXPIRED'
+        | 'COMPENSATING'
+        | 'COMPENSATED';
       /** Format: int64 */
       tenantId?: number;
       toolName?: string;
     };
-    TranslateRequest: {
-      provider?: string;
-      sourceLanguage?: string;
-      targetLanguage?: string;
-      text?: string;
-    };
     TrendResponse: {
       dates?: string[];
       values?: number[];
-    };
-    TtsRequest: {
-      format?: string;
-      provider?: string;
-      text?: string;
-      voice?: string;
     };
     TurnDecision: {
       exhausted?: boolean;
@@ -10783,6 +10679,8 @@ export interface components {
       avatar?: string;
       /** @description 邮箱 */
       email?: string;
+      /** @description 邮箱是否已验证（NULL=默认/保持原值，TRUE=已验证，FALSE=未验证） */
+      emailVerified?: boolean;
       /** @description 性别 */
       gender?: string;
       /** @description 昵称 */
@@ -10840,6 +10738,7 @@ export interface components {
       /** Format: int32 */
       delFlag?: number;
       email?: string;
+      emailVerified?: boolean;
       extInfo?: string;
       gender?: string;
       /** Format: int64 */
@@ -10899,10 +10798,6 @@ export interface components {
       title?: string;
       /** Format: int32 */
       versionNo?: number;
-    };
-    VisionResult: {
-      labels?: string[];
-      text?: string;
     };
     WeakPointResponse: {
       /** Format: int64 */
@@ -15194,7 +15089,7 @@ export interface operations {
     parameters: {
       query: {
         subjectCode: string;
-        grade: number;
+        grade?: number;
       };
       header?: never;
       path?: never;
@@ -16763,7 +16658,9 @@ export interface operations {
   };
   byModel: {
     parameters: {
-      query?: never;
+      query?: {
+        days?: number;
+      };
       header?: never;
       path?: never;
       cookie?: never;
@@ -16805,7 +16702,9 @@ export interface operations {
   };
   embeddingOverview: {
     parameters: {
-      query?: never;
+      query?: {
+        days?: number;
+      };
       header?: never;
       path?: never;
       cookie?: never;
@@ -16913,7 +16812,9 @@ export interface operations {
   };
   overview: {
     parameters: {
-      query?: never;
+      query?: {
+        days?: number;
+      };
       header?: never;
       path?: never;
       cookie?: never;
@@ -16955,7 +16856,9 @@ export interface operations {
   };
   aggregateByModel: {
     parameters: {
-      query?: never;
+      query?: {
+        days?: number;
+      };
       header?: never;
       path?: never;
       cookie?: never;
@@ -16997,7 +16900,9 @@ export interface operations {
   };
   getEmbeddingOverview: {
     parameters: {
-      query?: never;
+      query?: {
+        days?: number;
+      };
       header?: never;
       path?: never;
       cookie?: never;
@@ -17105,7 +17010,9 @@ export interface operations {
   };
   getOverview: {
     parameters: {
-      query?: never;
+      query?: {
+        days?: number;
+      };
       header?: never;
       path?: never;
       cookie?: never;
@@ -18704,7 +18611,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          '*/*': components['schemas']['ResultVoid'];
+          '*/*': components['schemas']['ResultMapStringString'];
         };
       };
     };
@@ -20525,102 +20432,6 @@ export interface operations {
         };
         content: {
           '*/*': components['schemas']['ResultMemoryRetrievalTrace'];
-        };
-      };
-    };
-  };
-  generate: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['GenerateRequest'];
-      };
-    };
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          '*/*': components['schemas']['ResultImageResult'];
-        };
-      };
-    };
-  };
-  understand: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['ImageRequest'];
-      };
-    };
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          '*/*': components['schemas']['ResultVisionResult'];
-        };
-      };
-    };
-  };
-  translate: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['TranslateRequest'];
-      };
-    };
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          '*/*': components['schemas']['ResultString'];
-        };
-      };
-    };
-  };
-  tts: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['TtsRequest'];
-      };
-    };
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          '*/*': components['schemas']['ResultMapStringString'];
         };
       };
     };

@@ -1025,6 +1025,9 @@
           "executionHistoryService": {
             "$ref": "#/components/schemas/ExecutionHistoryService"
           },
+          "executionPolicy": {
+            "$ref": "#/components/schemas/NodeExecutionPolicy"
+          },
           "requiredInputs": {
             "items": {
               "$ref": "#/components/schemas/NodeInputParam"
@@ -3007,20 +3010,6 @@
         "required": ["captchaKey", "code", "email", "newPassword"],
         "type": "object"
       },
-      "GenerateRequest": {
-        "properties": {
-          "format": {
-            "type": "string"
-          },
-          "prompt": {
-            "type": "string"
-          },
-          "provider": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
       "GenerationEvent": {
         "properties": {
           "createdAt": {
@@ -3445,42 +3434,6 @@
           },
           "value": {
             "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "ImageRequest": {
-        "properties": {
-          "imageBase64": {
-            "type": "string"
-          },
-          "instruction": {
-            "type": "string"
-          },
-          "mimeType": {
-            "type": "string"
-          },
-          "provider": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "ImageResult": {
-        "properties": {
-          "height": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "mimeType": {
-            "type": "string"
-          },
-          "objectKey": {
-            "type": "string"
-          },
-          "width": {
-            "format": "int32",
-            "type": "integer"
           }
         },
         "type": "object"
@@ -3922,6 +3875,10 @@
             "description": "邮箱（注册时必填）",
             "type": "string"
           },
+          "emailCode": {
+            "description": "邮箱验证码（注册时必填）",
+            "type": "string"
+          },
           "password": {
             "description": "密码",
             "minLength": 1,
@@ -4189,6 +4146,7 @@
             "type": "string"
           },
           "relationType": {
+            "enum": ["after", "before", "about", "similar", "causes"],
             "type": "string"
           },
           "sourceNodeId": {
@@ -4899,6 +4857,7 @@
         "required": ["nodeId", "nodeName", "nodeType"],
         "type": "object"
       },
+      "NodeExecutionPolicy": {},
       "NodeInputParam": {
         "properties": {
           "defaultValue": {},
@@ -7273,27 +7232,6 @@
           },
           "data": {
             "$ref": "#/components/schemas/HybridRecommendResponse"
-          },
-          "error": {
-            "type": "string"
-          },
-          "message": {
-            "type": "string"
-          },
-          "success": {
-            "type": "boolean"
-          }
-        },
-        "type": "object"
-      },
-      "ResultImageResult": {
-        "properties": {
-          "code": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "data": {
-            "$ref": "#/components/schemas/ImageResult"
           },
           "error": {
             "type": "string"
@@ -10583,27 +10521,6 @@
         },
         "type": "object"
       },
-      "ResultVisionResult": {
-        "properties": {
-          "code": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "data": {
-            "$ref": "#/components/schemas/VisionResult"
-          },
-          "error": {
-            "type": "string"
-          },
-          "message": {
-            "type": "string"
-          },
-          "success": {
-            "type": "boolean"
-          }
-        },
-        "type": "object"
-      },
       "ResultVoid": {
         "properties": {
           "code": {
@@ -11024,8 +10941,8 @@
           },
           "threshold": {
             "format": "double",
-            "maximum": 1,
-            "minimum": 0,
+            "maximum": 1.0,
+            "minimum": 0.0,
             "type": "number"
           },
           "topK": {
@@ -12004,7 +11921,9 @@
               "COMPLETED",
               "NOT_EXECUTED",
               "REJECTED",
-              "EXPIRED"
+              "EXPIRED",
+              "COMPENSATING",
+              "COMPENSATED"
             ],
             "type": "string"
           },
@@ -12013,23 +11932,6 @@
             "type": "integer"
           },
           "toolName": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "TranslateRequest": {
-        "properties": {
-          "provider": {
-            "type": "string"
-          },
-          "sourceLanguage": {
-            "type": "string"
-          },
-          "targetLanguage": {
-            "type": "string"
-          },
-          "text": {
             "type": "string"
           }
         },
@@ -12049,23 +11951,6 @@
               "type": "number"
             },
             "type": "array"
-          }
-        },
-        "type": "object"
-      },
-      "TtsRequest": {
-        "properties": {
-          "format": {
-            "type": "string"
-          },
-          "provider": {
-            "type": "string"
-          },
-          "text": {
-            "type": "string"
-          },
-          "voice": {
-            "type": "string"
           }
         },
         "type": "object"
@@ -12339,6 +12224,10 @@
             "description": "邮箱",
             "type": "string"
           },
+          "emailVerified": {
+            "description": "邮箱是否已验证（NULL=默认/保持原值，TRUE=已验证，FALSE=未验证）",
+            "type": "boolean"
+          },
           "gender": {
             "description": "性别",
             "type": "string"
@@ -12457,6 +12346,9 @@
           },
           "email": {
             "type": "string"
+          },
+          "emailVerified": {
+            "type": "boolean"
           },
           "extInfo": {
             "type": "string"
@@ -12625,20 +12517,6 @@
           "versionNo": {
             "format": "int32",
             "type": "integer"
-          }
-        },
-        "type": "object"
-      },
-      "VisionResult": {
-        "properties": {
-          "labels": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "text": {
-            "type": "string"
           }
         },
         "type": "object"
@@ -13618,7 +13496,7 @@
             "description": "OK"
           }
         },
-        "tags": ["ai-runtime-controller"]
+        "tags": ["ai-app-controller"]
       },
       "post": {
         "operationId": "createApp",
@@ -13644,7 +13522,7 @@
             "description": "OK"
           }
         },
-        "tags": ["ai-runtime-controller"]
+        "tags": ["ai-app-controller"]
       }
     },
     "/api/agent/apps/{id}/execute": {
@@ -13682,7 +13560,7 @@
             "description": "OK"
           }
         },
-        "tags": ["ai-runtime-controller"]
+        "tags": ["ai-app-controller"]
       }
     },
     "/api/agent/apps/{id}/preview": {
@@ -13720,7 +13598,7 @@
             "description": "OK"
           }
         },
-        "tags": ["ai-runtime-controller"]
+        "tags": ["ai-app-controller"]
       }
     },
     "/api/agent/apps/{id}/versions": {
@@ -13748,7 +13626,7 @@
             "description": "OK"
           }
         },
-        "tags": ["ai-runtime-controller"]
+        "tags": ["ai-app-controller"]
       },
       "post": {
         "operationId": "version",
@@ -13784,7 +13662,7 @@
             "description": "OK"
           }
         },
-        "tags": ["ai-runtime-controller"]
+        "tags": ["ai-app-controller"]
       }
     },
     "/api/agent/apps/{id}/versions/{versionId}/archive": {
@@ -13820,7 +13698,7 @@
             "description": "OK"
           }
         },
-        "tags": ["ai-runtime-controller"]
+        "tags": ["ai-app-controller"]
       }
     },
     "/api/agent/apps/{id}/versions/{versionId}/publish": {
@@ -13856,7 +13734,7 @@
             "description": "OK"
           }
         },
-        "tags": ["ai-runtime-controller"]
+        "tags": ["ai-app-controller"]
       }
     },
     "/api/agent/evaluations/datasets": {
@@ -18782,7 +18660,7 @@
           {
             "in": "query",
             "name": "grade",
-            "required": true,
+            "required": false,
             "schema": {
               "format": "int32",
               "type": "integer"
@@ -20911,6 +20789,18 @@
     "/api/governance/platform/usage/by-model": {
       "get": {
         "operationId": "byModel",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -20961,6 +20851,18 @@
     "/api/governance/platform/usage/embedding/overview": {
       "get": {
         "operationId": "embeddingOverview",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -21104,6 +21006,18 @@
     "/api/governance/platform/usage/overview": {
       "get": {
         "operationId": "overview",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -21154,6 +21068,18 @@
     "/api/governance/usage/by-model": {
       "get": {
         "operationId": "aggregateByModel",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -21204,6 +21130,18 @@
     "/api/governance/usage/embedding/overview": {
       "get": {
         "operationId": "getEmbeddingOverview",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -21347,6 +21285,18 @@
     "/api/governance/usage/overview": {
       "get": {
         "operationId": "getOverview",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -23409,7 +23359,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "$ref": "#/components/schemas/ResultVoid"
+                  "$ref": "#/components/schemas/ResultMapStringString"
                 }
               }
             },
@@ -26446,118 +26396,6 @@
         "tags": ["MAGMA Memory Platform"]
       }
     },
-    "/api/model/media/image/generate": {
-      "post": {
-        "operationId": "generate",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/GenerateRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResultImageResult"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        },
-        "tags": ["media-controller"]
-      }
-    },
-    "/api/model/media/image/understand": {
-      "post": {
-        "operationId": "understand",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ImageRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResultVisionResult"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        },
-        "tags": ["media-controller"]
-      }
-    },
-    "/api/model/media/translate": {
-      "post": {
-        "operationId": "translate",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TranslateRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResultString"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        },
-        "tags": ["media-controller"]
-      }
-    },
-    "/api/model/media/tts": {
-      "post": {
-        "operationId": "tts",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TtsRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResultMapStringString"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        },
-        "tags": ["media-controller"]
-      }
-    },
     "/api/model/model-configurations": {
       "get": {
         "operationId": "getPage_1",
@@ -28130,7 +27968,7 @@
   "servers": [
     {
       "description": "Generated server url",
-      "url": "http://127.0.0.1:9000"
+      "url": "http://localhost:9000"
     }
   ],
   "tags": [
