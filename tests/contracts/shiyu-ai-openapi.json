@@ -6470,6 +6470,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -6491,6 +6494,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -6512,6 +6518,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -6533,6 +6542,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -6554,6 +6566,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -6575,6 +6590,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -6596,6 +6614,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -6617,6 +6638,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -6638,6 +6662,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -6659,6 +6686,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -6680,6 +6710,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -6701,6 +6734,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -6722,6 +6758,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -6743,6 +6782,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -6764,6 +6806,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -6785,6 +6830,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -6806,6 +6854,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -6827,6 +6878,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -6848,6 +6902,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -6869,6 +6926,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -6890,6 +6950,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -6911,6 +6974,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -6932,6 +6998,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -6953,6 +7022,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -6974,6 +7046,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -6995,6 +7070,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -7016,6 +7094,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -7037,6 +7118,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -7058,6 +7142,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -7079,6 +7166,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -7100,6 +7190,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -7121,6 +7214,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -7142,6 +7238,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -7163,6 +7262,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -7184,6 +7286,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -7205,6 +7310,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -7226,6 +7334,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -7247,6 +7358,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -7268,6 +7382,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -7289,6 +7406,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -7310,6 +7430,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -7331,6 +7454,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -7355,6 +7481,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -7379,6 +7508,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -7403,6 +7535,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -7427,6 +7562,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -7451,6 +7589,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -7475,6 +7616,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -7499,6 +7643,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -7523,6 +7670,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -7547,6 +7697,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -7571,6 +7724,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -7595,6 +7751,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -7619,6 +7778,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -7643,6 +7805,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -7667,6 +7832,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -7691,6 +7859,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -7715,6 +7886,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -7739,6 +7913,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -7763,6 +7940,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -7787,6 +7967,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -7811,6 +7994,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -7835,6 +8021,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -7859,6 +8048,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -7883,6 +8075,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -7907,6 +8102,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -7931,6 +8129,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -7955,6 +8156,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -7979,6 +8183,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -8004,6 +8211,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -8028,6 +8238,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -8053,6 +8266,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -8077,6 +8293,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -8101,6 +8320,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -8125,6 +8347,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -8149,6 +8374,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -8173,6 +8401,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -8197,6 +8428,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -8221,6 +8455,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -8245,6 +8482,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -8269,6 +8509,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -8293,6 +8536,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -8317,6 +8563,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -8341,6 +8590,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -8365,6 +8617,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -8389,6 +8644,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -8413,6 +8671,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -8437,6 +8698,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -8461,6 +8725,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -8485,6 +8752,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -8509,6 +8779,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -8533,6 +8806,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -8557,6 +8833,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -8581,6 +8860,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -8605,6 +8887,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -8629,6 +8914,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -8653,6 +8941,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -8677,6 +8968,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -8701,6 +8995,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -8725,6 +9022,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -8749,6 +9049,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -8773,6 +9076,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -8797,6 +9103,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -8821,6 +9130,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -8845,6 +9157,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -8869,6 +9184,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -8893,6 +9211,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -8917,6 +9238,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -8938,6 +9262,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -8960,6 +9287,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -8981,6 +9311,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9005,6 +9338,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9027,6 +9363,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9051,6 +9390,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9072,6 +9414,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9093,6 +9438,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9114,6 +9462,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9135,6 +9486,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9156,6 +9510,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9177,6 +9534,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9198,6 +9558,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9217,6 +9580,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9238,6 +9604,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9259,6 +9628,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9280,6 +9652,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9301,6 +9676,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9322,6 +9700,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9343,6 +9724,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9364,6 +9748,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9385,6 +9772,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9406,6 +9796,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9427,6 +9820,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9448,6 +9844,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9469,6 +9868,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9490,6 +9892,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9511,6 +9916,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9532,6 +9940,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9553,6 +9964,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9574,6 +9988,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9595,6 +10012,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9616,6 +10036,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9637,6 +10060,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9658,6 +10084,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9679,6 +10108,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9700,6 +10132,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9721,6 +10156,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9742,6 +10180,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9763,6 +10204,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9784,6 +10228,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9805,6 +10252,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9826,6 +10276,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9847,6 +10300,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9868,6 +10324,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9889,6 +10348,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9910,6 +10372,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9931,6 +10396,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9952,6 +10420,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9973,6 +10444,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -9994,6 +10468,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -10015,6 +10492,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -10036,6 +10516,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -10057,6 +10540,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -10078,6 +10564,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -10099,6 +10588,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -10120,6 +10612,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -10141,6 +10636,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -10162,6 +10660,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -10187,6 +10688,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -10208,6 +10712,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -10229,6 +10736,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -10250,6 +10760,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -10271,6 +10784,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -10292,6 +10808,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -10313,6 +10832,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -10334,6 +10856,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -10355,6 +10880,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -10376,6 +10904,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -10397,6 +10928,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -10418,6 +10952,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -10439,6 +10976,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -10460,6 +11000,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -10481,6 +11024,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -10502,6 +11048,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -10523,6 +11072,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -10544,6 +11096,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -10563,6 +11118,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -10584,6 +11142,9 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "traceId": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -12644,6 +13205,14 @@
           }
         },
         "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "Authorization": {
+        "description": "Sa-Token 登录令牌，填入格式：Bearer <令牌>",
+        "in": "header",
+        "name": "Authorization",
+        "type": "apiKey"
       }
     }
   },
@@ -27983,6 +28552,11 @@
       }
     }
   },
+  "security": [
+    {
+      "Authorization": []
+    }
+  ],
   "servers": [
     {
       "description": "Generated server url",

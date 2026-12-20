@@ -8506,6 +8506,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultAgentDefinition: {
       /** Format: int32 */
@@ -8514,6 +8515,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultAgentDetailVO: {
       /** Format: int32 */
@@ -8522,6 +8524,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultAgentVO: {
       /** Format: int32 */
@@ -8530,6 +8533,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultAgentVersionDetailVO: {
       /** Format: int32 */
@@ -8538,6 +8542,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultAgentVersionVO: {
       /** Format: int32 */
@@ -8546,6 +8551,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultAiApp: {
       /** Format: int32 */
@@ -8554,6 +8560,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultAiAppPreview: {
       /** Format: int32 */
@@ -8562,6 +8569,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultAiAppVersion: {
       /** Format: int32 */
@@ -8570,6 +8578,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultAiModelVO: {
       /** Format: int32 */
@@ -8578,6 +8587,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultAiPlatformResponse: {
       /** Format: int32 */
@@ -8586,6 +8596,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultAiPlatformVO: {
       /** Format: int32 */
@@ -8594,6 +8605,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultAiRun: {
       /** Format: int32 */
@@ -8602,6 +8614,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultAuthCodeResponse: {
       /** Format: int32 */
@@ -8610,6 +8623,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultBackupResult: {
       /** Format: int32 */
@@ -8618,6 +8632,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultBoolean: {
       /** Format: int32 */
@@ -8626,6 +8641,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultCaptchaVO: {
       /** Format: int32 */
@@ -8634,6 +8650,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultCaseView: {
       /** Format: int32 */
@@ -8642,6 +8659,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultChapterResponse: {
       /** Format: int32 */
@@ -8650,6 +8668,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultCharacterAsset: {
       /** Format: int32 */
@@ -8658,6 +8677,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultConversation: {
       /** Format: int32 */
@@ -8666,6 +8686,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultConversationMessage: {
       /** Format: int32 */
@@ -8674,6 +8695,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultCourseDetailResponse: {
       /** Format: int32 */
@@ -8682,6 +8704,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultCourseResponse: {
       /** Format: int32 */
@@ -8690,6 +8713,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultDictVO: {
       /** Format: int32 */
@@ -8698,6 +8722,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultDifficultyScaleView: {
       /** Format: int32 */
@@ -8706,6 +8731,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultDocumentView: {
       /** Format: int32 */
@@ -8714,6 +8740,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultEvalCase: {
       /** Format: int32 */
@@ -8722,6 +8749,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultEvalDataset: {
       /** Format: int32 */
@@ -8730,6 +8758,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultEvalRun: {
       /** Format: int32 */
@@ -8738,6 +8767,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultExamPaperResponse: {
       /** Format: int32 */
@@ -8746,6 +8776,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultExamResponse: {
       /** Format: int32 */
@@ -8754,6 +8785,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultExamResultResponse: {
       /** Format: int32 */
@@ -8762,6 +8794,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultFileView: {
       /** Format: int32 */
@@ -8770,6 +8803,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultGenerationRun: {
       /** Format: int32 */
@@ -8778,6 +8812,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultGraphValidationVO: {
       /** Format: int32 */
@@ -8786,6 +8821,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultGroupChatAsset: {
       /** Format: int32 */
@@ -8794,6 +8830,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultGroupTurnRun: {
       /** Format: int32 */
@@ -8802,6 +8839,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultHybridRecommendResponse: {
       /** Format: int32 */
@@ -8810,6 +8848,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultIntentDefVO: {
       /** Format: int32 */
@@ -8818,6 +8857,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultJobView: {
       /** Format: int32 */
@@ -8826,6 +8866,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultKnowledgeGraphResponse: {
       /** Format: int32 */
@@ -8834,6 +8875,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListAgentDefinition: {
       /** Format: int32 */
@@ -8842,6 +8884,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListAgentVersionVO: {
       /** Format: int32 */
@@ -8850,6 +8893,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListAiApp: {
       /** Format: int32 */
@@ -8858,6 +8902,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListAiAppVersion: {
       /** Format: int32 */
@@ -8866,6 +8911,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListAiModelResponse: {
       /** Format: int32 */
@@ -8874,6 +8920,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListAiModelVO: {
       /** Format: int32 */
@@ -8882,6 +8929,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListAiPlatformVO: {
       /** Format: int32 */
@@ -8890,6 +8938,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListAiRun: {
       /** Format: int32 */
@@ -8898,6 +8947,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListAiRunEvent: {
       /** Format: int32 */
@@ -8906,6 +8956,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListAuthCodeOptionVO: {
       /** Format: int32 */
@@ -8914,6 +8965,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListChapterResponse: {
       /** Format: int32 */
@@ -8922,6 +8974,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListCharacterAsset: {
       /** Format: int32 */
@@ -8930,6 +8983,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListConversation: {
       /** Format: int32 */
@@ -8938,6 +8992,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListConversationMessage: {
       /** Format: int32 */
@@ -8946,6 +9001,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListCourseResponse: {
       /** Format: int32 */
@@ -8954,6 +9010,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListDailyTaskResponse: {
       /** Format: int32 */
@@ -8962,6 +9019,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListDictVO: {
       /** Format: int32 */
@@ -8970,6 +9028,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListDocumentRelationView: {
       /** Format: int32 */
@@ -8978,6 +9037,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListDocumentSummary: {
       /** Format: int32 */
@@ -8986,6 +9046,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListEvalCase: {
       /** Format: int32 */
@@ -8994,6 +9055,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListEvalResult: {
       /** Format: int32 */
@@ -9002,6 +9064,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListExamResponse: {
       /** Format: int32 */
@@ -9010,6 +9073,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListFileView: {
       /** Format: int32 */
@@ -9018,6 +9082,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListGroupChatAsset: {
       /** Format: int32 */
@@ -9026,6 +9091,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListIdNameOptionVO: {
       /** Format: int32 */
@@ -9034,6 +9100,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListKnowledgeRecommendResponse: {
       /** Format: int32 */
@@ -9042,6 +9109,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListKnowledgeResponse: {
       /** Format: int32 */
@@ -9050,6 +9118,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListLong: {
       /** Format: int32 */
@@ -9058,6 +9127,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListLorebookAsset: {
       /** Format: int32 */
@@ -9066,6 +9136,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListMapStringObject: {
       /** Format: int32 */
@@ -9076,6 +9147,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListMcpToolDescriptor: {
       /** Format: int32 */
@@ -9084,6 +9156,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListMemberView: {
       /** Format: int32 */
@@ -9092,6 +9165,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListMemoryEdge: {
       /** Format: int32 */
@@ -9100,6 +9174,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListMenuVO: {
       /** Format: int32 */
@@ -9108,6 +9183,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListModelProviderCapabilities: {
       /** Format: int32 */
@@ -9116,6 +9192,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListModelRoutePolicy: {
       /** Format: int32 */
@@ -9124,6 +9201,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListNodeTypeMetaVO: {
       /** Format: int32 */
@@ -9132,6 +9210,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListPersonaAsset: {
       /** Format: int32 */
@@ -9140,6 +9219,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListPluginInfoVO: {
       /** Format: int32 */
@@ -9148,6 +9228,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListPluginMarketEntry: {
       /** Format: int32 */
@@ -9156,6 +9237,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListPracticeQuestionResponse: {
       /** Format: int32 */
@@ -9164,6 +9246,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListPromptTemplate: {
       /** Format: int32 */
@@ -9172,6 +9255,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListPromptTemplateVersion: {
       /** Format: int32 */
@@ -9180,6 +9264,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListQuestionRecommendResponse: {
       /** Format: int32 */
@@ -9188,6 +9273,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListQuestionResponse: {
       /** Format: int32 */
@@ -9196,6 +9282,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListRelationView: {
       /** Format: int32 */
@@ -9204,6 +9291,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListResourceRecommendResponse: {
       /** Format: int32 */
@@ -9212,6 +9300,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListResourceResponse: {
       /** Format: int32 */
@@ -9220,6 +9309,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListReviewTaskResponse: {
       /** Format: int32 */
@@ -9228,6 +9318,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListRoleVO: {
       /** Format: int32 */
@@ -9236,6 +9327,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListRouteMenuVO: {
       /** Format: int32 */
@@ -9244,6 +9336,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListSpaceView: {
       /** Format: int32 */
@@ -9252,6 +9345,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListString: {
       /** Format: int32 */
@@ -9260,6 +9354,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListStudyPlanResponse: {
       /** Format: int32 */
@@ -9268,6 +9363,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListStudyRecordResponse: {
       /** Format: int32 */
@@ -9276,6 +9372,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListSubjectResponse: {
       /** Format: int32 */
@@ -9284,6 +9381,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListTenantInfoVO: {
       /** Format: int32 */
@@ -9292,6 +9390,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListTenantVO: {
       /** Format: int32 */
@@ -9300,6 +9399,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListTextbookResponse: {
       /** Format: int32 */
@@ -9308,6 +9408,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListTimezoneOptionVO: {
       /** Format: int32 */
@@ -9316,6 +9417,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListToolApproval: {
       /** Format: int32 */
@@ -9324,6 +9426,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListUserTenantAssignmentVO: {
       /** Format: int32 */
@@ -9332,6 +9435,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListVersionView: {
       /** Format: int32 */
@@ -9340,6 +9444,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListWeakPointResponse: {
       /** Format: int32 */
@@ -9348,6 +9453,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListWrongPracticeResponse: {
       /** Format: int32 */
@@ -9356,6 +9462,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultListWrongQuestionResponse: {
       /** Format: int32 */
@@ -9364,6 +9471,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultLoginResponseVO: {
       /** Format: int32 */
@@ -9372,6 +9480,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultLong: {
       /** Format: int32 */
@@ -9381,6 +9490,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultLorebookAsset: {
       /** Format: int32 */
@@ -9389,6 +9499,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultMapLongString: {
       /** Format: int32 */
@@ -9399,6 +9510,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultMapStringObject: {
       /** Format: int32 */
@@ -9409,6 +9521,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultMapStringString: {
       /** Format: int32 */
@@ -9419,6 +9532,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultMcpToolDescriptor: {
       /** Format: int32 */
@@ -9427,6 +9541,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultMemoryEvent: {
       /** Format: int32 */
@@ -9435,6 +9550,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultMemoryRetrievalResult: {
       /** Format: int32 */
@@ -9443,6 +9559,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultMemoryRetrievalTrace: {
       /** Format: int32 */
@@ -9451,6 +9568,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultModelProviderCapabilities: {
       /** Format: int32 */
@@ -9459,6 +9577,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultModelRoutePolicy: {
       /** Format: int32 */
@@ -9467,6 +9586,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultNodeTypeMetaVO: {
       /** Format: int32 */
@@ -9475,6 +9595,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultObject: {
       /** Format: int32 */
@@ -9483,6 +9604,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultOverviewResponse: {
       /** Format: int32 */
@@ -9491,6 +9613,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultPageDataAgentVO: {
       /** Format: int32 */
@@ -9499,6 +9622,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultPageDataAiModelVO: {
       /** Format: int32 */
@@ -9507,6 +9631,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultPageDataAiPlatformVO: {
       /** Format: int32 */
@@ -9515,6 +9640,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultPageDataAuthCodeOptionVO: {
       /** Format: int32 */
@@ -9523,6 +9649,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultPageDataCaseView: {
       /** Format: int32 */
@@ -9531,6 +9658,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultPageDataCourseResponse: {
       /** Format: int32 */
@@ -9539,6 +9667,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultPageDataDictVO: {
       /** Format: int32 */
@@ -9547,6 +9676,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultPageDataDocumentView: {
       /** Format: int32 */
@@ -9555,6 +9685,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultPageDataExamResponse: {
       /** Format: int32 */
@@ -9563,6 +9694,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultPageDataExamSummaryResponse: {
       /** Format: int32 */
@@ -9571,6 +9703,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultPageDataIntentDefVO: {
       /** Format: int32 */
@@ -9579,6 +9712,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultPageDataJobView: {
       /** Format: int32 */
@@ -9587,6 +9721,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultPageDataKnowledgeAuditResponse: {
       /** Format: int32 */
@@ -9595,6 +9730,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultPageDataMenuVO: {
       /** Format: int32 */
@@ -9603,6 +9739,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultPageDataPointView: {
       /** Format: int32 */
@@ -9611,6 +9748,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultPageDataQuestionResponse: {
       /** Format: int32 */
@@ -9619,6 +9757,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultPageDataResourceResponse: {
       /** Format: int32 */
@@ -9627,6 +9766,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultPageDataRoleVO: {
       /** Format: int32 */
@@ -9635,6 +9775,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultPageDataSpaceView: {
       /** Format: int32 */
@@ -9643,6 +9784,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultPageDataStudentResponse: {
       /** Format: int32 */
@@ -9651,6 +9793,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultPageDataSubjectResponse: {
       /** Format: int32 */
@@ -9659,6 +9802,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultPageDataTenantVO: {
       /** Format: int32 */
@@ -9667,6 +9811,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultPageDataTextbookResponse: {
       /** Format: int32 */
@@ -9675,6 +9820,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultPageDataUserVO: {
       /** Format: int32 */
@@ -9683,6 +9829,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultPersonaAsset: {
       /** Format: int32 */
@@ -9691,6 +9838,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultPluginMarketEntry: {
       /** Format: int32 */
@@ -9699,6 +9847,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultPointView: {
       /** Format: int32 */
@@ -9707,6 +9856,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultPracticeCheckResponse: {
       /** Format: int32 */
@@ -9715,6 +9865,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultPracticeQuestionResponse: {
       /** Format: int32 */
@@ -9723,6 +9874,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultPracticeSubmissionResponse: {
       /** Format: int32 */
@@ -9731,6 +9883,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultPreview: {
       /** Format: int32 */
@@ -9739,6 +9892,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultPromptDiff: {
       /** Format: int32 */
@@ -9747,6 +9901,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultPromptPreview: {
       /** Format: int32 */
@@ -9755,6 +9910,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultPromptTemplate: {
       /** Format: int32 */
@@ -9763,6 +9919,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultPromptTemplateVersion: {
       /** Format: int32 */
@@ -9771,6 +9928,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultPromptTestRun: {
       /** Format: int32 */
@@ -9779,6 +9937,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultProviderHealth: {
       /** Format: int32 */
@@ -9787,6 +9946,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultQuestionResponse: {
       /** Format: int32 */
@@ -9795,6 +9955,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultResourceResponse: {
       /** Format: int32 */
@@ -9803,6 +9964,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultRestoreCheckResult: {
       /** Format: int32 */
@@ -9811,6 +9973,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultReviewTaskResponse: {
       /** Format: int32 */
@@ -9819,6 +9982,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultRoleVO: {
       /** Format: int32 */
@@ -9827,6 +9991,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultRunResult: {
       /** Format: int32 */
@@ -9835,6 +10000,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultSearchResponse: {
       /** Format: int32 */
@@ -9843,6 +10009,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultSetString: {
       /** Format: int32 */
@@ -9851,6 +10018,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultSpaceView: {
       /** Format: int32 */
@@ -9859,6 +10027,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultString: {
       /** Format: int32 */
@@ -9867,6 +10036,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultStudentResponse: {
       /** Format: int32 */
@@ -9875,6 +10045,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultStudentTutorResponse: {
       /** Format: int32 */
@@ -9883,6 +10054,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultStudyPlanResponse: {
       /** Format: int32 */
@@ -9891,6 +10063,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultStudyRecordResponse: {
       /** Format: int32 */
@@ -9899,6 +10072,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultSubjectResponse: {
       /** Format: int32 */
@@ -9907,6 +10081,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultSwitchContextResponse: {
       /** Format: int32 */
@@ -9915,6 +10090,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultTenantVO: {
       /** Format: int32 */
@@ -9923,6 +10099,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultTextbookResponse: {
       /** Format: int32 */
@@ -9931,6 +10108,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultToolApproval: {
       /** Format: int32 */
@@ -9939,6 +10117,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultTrendResponse: {
       /** Format: int32 */
@@ -9947,6 +10126,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultTurnDecision: {
       /** Format: int32 */
@@ -9955,6 +10135,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultUploadResult: {
       /** Format: int32 */
@@ -9963,6 +10144,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultUploadSession: {
       /** Format: int32 */
@@ -9971,6 +10153,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultUserVO: {
       /** Format: int32 */
@@ -9979,6 +10162,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultValidateCaptchaResponse: {
       /** Format: int32 */
@@ -9987,6 +10171,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultVoid: {
       /** Format: int32 */
@@ -9995,6 +10180,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     ResultWrongQuestionResponse: {
       /** Format: int32 */
@@ -10003,6 +10189,7 @@ export interface components {
       error?: string;
       message?: string;
       success?: boolean;
+      traceId?: string;
     };
     RetryRequest: {
       model?: string;
