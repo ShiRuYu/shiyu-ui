@@ -380,7 +380,8 @@
             "type": "integer"
           },
           "status": {
-            "type": "string"
+            "format": "int32",
+            "type": "integer"
           }
         },
         "required": ["modelName"],
@@ -423,7 +424,8 @@
             "type": "integer"
           },
           "status": {
-            "type": "string"
+            "format": "int32",
+            "type": "integer"
           },
           "updateTime": {
             "format": "date-time",
@@ -469,7 +471,8 @@
             "type": "integer"
           },
           "status": {
-            "type": "string"
+            "format": "int32",
+            "type": "integer"
           },
           "updateTime": {
             "format": "date-time",
@@ -529,7 +532,8 @@
             "type": "integer"
           },
           "status": {
-            "type": "string"
+            "format": "int32",
+            "type": "integer"
           },
           "temperature": {
             "format": "double",
@@ -588,7 +592,8 @@
             "type": "integer"
           },
           "status": {
-            "type": "string"
+            "format": "int32",
+            "type": "integer"
           },
           "temperature": {
             "format": "double",
@@ -650,7 +655,8 @@
             "type": "integer"
           },
           "status": {
-            "type": "string"
+            "format": "int32",
+            "type": "integer"
           },
           "temperature": {
             "format": "double",
@@ -2489,6 +2495,8 @@
           },
           "confidence": {
             "format": "double",
+            "maximum": 1.0,
+            "minimum": 0.0,
             "type": "number"
           },
           "confirmationPolicy": {
@@ -2496,16 +2504,21 @@
             "type": "string"
           },
           "content": {
+            "minLength": 1,
             "type": "string"
           },
           "eventType": {
+            "minLength": 1,
             "type": "string"
           },
           "importance": {
             "format": "double",
+            "maximum": 1.0,
+            "minimum": 0.0,
             "type": "number"
           },
           "namespace": {
+            "minLength": 1,
             "type": "string"
           },
           "occurredAt": {
@@ -2519,12 +2532,21 @@
             "type": "string"
           },
           "subjectId": {
+            "minLength": 1,
             "type": "string"
           },
           "subjectType": {
+            "minLength": 1,
             "type": "string"
           }
         },
+        "required": [
+          "content",
+          "eventType",
+          "namespace",
+          "subjectId",
+          "subjectType"
+        ],
         "type": "object"
       },
       "ExamCompositionQuestion": {
@@ -5907,15 +5929,19 @@
             "type": "integer"
           },
           "namespace": {
+            "minLength": 1,
             "type": "string"
           },
           "subjectId": {
+            "minLength": 1,
             "type": "string"
           },
           "subjectType": {
+            "minLength": 1,
             "type": "string"
           },
           "text": {
+            "minLength": 1,
             "type": "string"
           },
           "to": {
@@ -5923,6 +5949,7 @@
             "type": "string"
           }
         },
+        "required": ["namespace", "subjectId", "subjectType", "text"],
         "type": "object"
       },
       "QuestionRecommendResponse": {
@@ -11455,9 +11482,6 @@
             "minLength": 1,
             "type": "string"
           },
-          "description": {
-            "type": "string"
-          },
           "gradeLevel": {
             "type": "string"
           },
@@ -11813,12 +11837,6 @@
       },
       "TextbookRequest": {
         "properties": {
-          "author": {
-            "type": "string"
-          },
-          "edition": {
-            "type": "string"
-          },
           "grade": {
             "format": "int32",
             "type": "integer"

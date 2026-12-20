@@ -15,8 +15,8 @@ export namespace ModelApi {
     platformId: number;
     platformName?: string;
     sort?: number;
-    /** 后端线格式为字符串 "1" / "0"。 */
-    status: string;
+    /** 后端线格式为数字 1（正常）/ 0（停用）。 */
+    status: number;
   }
 }
 

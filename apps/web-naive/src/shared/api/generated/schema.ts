@@ -6097,7 +6097,8 @@ export interface components {
       platformId?: number;
       /** Format: int32 */
       sort?: number;
-      status?: string;
+      /** Format: int32 */
+      status?: number;
     };
     AiModelResponse: {
       /** Format: date-time */
@@ -6114,7 +6115,8 @@ export interface components {
       platformName?: string;
       /** Format: int32 */
       sort?: number;
-      status?: string;
+      /** Format: int32 */
+      status?: number;
       /** Format: date-time */
       updateTime?: string;
     };
@@ -6133,7 +6135,8 @@ export interface components {
       platformName?: string;
       /** Format: int32 */
       sort?: number;
-      status?: string;
+      /** Format: int32 */
+      status?: number;
       /** Format: date-time */
       updateTime?: string;
     };
@@ -6158,7 +6161,8 @@ export interface components {
       remark?: string;
       /** Format: int32 */
       sort?: number;
-      status?: string;
+      /** Format: int32 */
+      status?: number;
       /** Format: double */
       temperature?: number;
     };
@@ -6185,7 +6189,8 @@ export interface components {
       remark?: string;
       /** Format: int32 */
       sort?: number;
-      status?: string;
+      /** Format: int32 */
+      status?: number;
       /** Format: double */
       temperature?: number;
       /** Format: date-time */
@@ -6214,7 +6219,8 @@ export interface components {
       remark?: string;
       /** Format: int32 */
       sort?: number;
-      status?: string;
+      /** Format: int32 */
+      status?: number;
       /** Format: double */
       temperature?: number;
       /** Format: date-time */
@@ -6973,17 +6979,17 @@ export interface components {
       confidence?: number;
       /** @enum {string} */
       confirmationPolicy?: 'AUTO' | 'REQUIRED' | 'DISABLED';
-      content?: string;
-      eventType?: string;
+      content: string;
+      eventType: string;
       /** Format: double */
       importance?: number;
-      namespace?: string;
+      namespace: string;
       /** Format: date-time */
       occurredAt?: string;
       sourceId?: string;
       sourceType?: string;
-      subjectId?: string;
-      subjectType?: string;
+      subjectId: string;
+      subjectType: string;
     };
     ExamCompositionQuestion: {
       /** Format: int64 */
@@ -8297,10 +8303,10 @@ export interface components {
       maxNodes?: number;
       /** Format: int32 */
       maxTokens?: number;
-      namespace?: string;
-      subjectId?: string;
-      subjectType?: string;
-      text?: string;
+      namespace: string;
+      subjectId: string;
+      subjectType: string;
+      text: string;
       /** Format: date-time */
       to?: string;
     };
@@ -10371,7 +10377,6 @@ export interface components {
     };
     SubjectRequest: {
       code: string;
-      description?: string;
       gradeLevel?: string;
       icon?: string;
       /** Format: int64 */
@@ -10519,8 +10524,6 @@ export interface components {
       requiredFeatures?: string[];
     };
     TextbookRequest: {
-      author?: string;
-      edition?: string;
       /** Format: int32 */
       grade: number;
       /** Format: int64 */
