@@ -57,7 +57,11 @@ describe('workflow route contract', () => {
   it('keeps workflow pages out of primary navigation', () => {
     expect(
       routes.find((route) => route.name === 'EducationCenter')?.meta,
-    ).toMatchObject({ hideInMenu: true, hideInTab: true });
+    ).toMatchObject({ hideInTab: true });
+    // 教育中心是后端菜单目录，静态路由不得带 hideInMenu，否则合并后左侧菜单无入口。
+    expect(
+      routes.find((route) => route.name === 'EducationCenter')?.meta?.hideInMenu,
+    ).toBeUndefined();
 
     const visit = (route: (typeof routes)[number]) => {
       for (const child of route.children ?? []) {

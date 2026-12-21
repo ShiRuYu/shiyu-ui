@@ -41,7 +41,6 @@ const routes: RouteRecordRaw[] = [
     path: '/education-center',
     meta: {
       hideInBreadcrumb: true,
-      hideInMenu: true,
       hideInTab: true,
       title: '教育中心',
     },

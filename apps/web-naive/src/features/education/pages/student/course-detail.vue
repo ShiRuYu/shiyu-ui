@@ -32,6 +32,8 @@ async function handleStartLearning() {
     }
     await startLearning(courseId, student.id);
     message.success('已开始学习');
+    // 无独立课时页：跳 AI 辅学讲解页继续学习（小节点击同入口）。
+    await router.push('/education-center/ai-tutor/teacher');
   } catch (error) {
     console.error(error);
     message.error('开始学习失败，请重试');
@@ -81,7 +83,15 @@ onMounted(async () => {
         class="mt-4"
         :title="chapter.name"
       >
-        <div v-for="section in chapter.sections" :key="section.id" class="py-2">
+        <div
+          v-for="section in chapter.sections"
+          :key="section.id"
+          class="cursor-pointer py-2 hover:underline"
+          role="link"
+          tabindex="0"
+          @click="router.push('/education-center/ai-tutor/teacher')"
+          @keydown.enter.prevent="router.push('/education-center/ai-tutor/teacher')"
+        >
           {{ section.name }} · {{ section.durationMin }} 分钟
         </div>
         <NEmpty
