@@ -30,6 +30,8 @@ const pageMap: ComponentRecordType = {
     import('#/features/conversation/pages/prompts.vue'),
   'feature:education.analytics': () =>
     import('#/features/education/pages/analytics/report.vue'),
+  'feature:education.exams': () =>
+    import('#/features/education/pages/student/exams/list.vue'),
   'feature:education.learning': () =>
     import('#/features/education/pages/student/learning.vue'),
   'feature:education.practice': () =>

@@ -30,6 +30,7 @@
     "feature:education.practice",
     "feature:education.analytics",
     "feature:education.tutor",
+    "feature:education.exams",
     "feature:conversation.chat",
     "feature:conversation.prompts",
     "feature:agent.apps",

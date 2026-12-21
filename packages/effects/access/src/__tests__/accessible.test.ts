@@ -250,6 +250,39 @@ describe('generateAccessible - redirect normalization', () => {
     expect(findByName(result, 'HideChildrenParent')?.redirect).toBeUndefined();
   });
 
+  it('后端菜单绝对 path 合并 workflow 子路由时 redirect 不双重拼接前缀', async () => {
+    // 复现教育中心 AI 辅学 404：父目录 redirect=/education-center/learning，
+    // 子菜单 path 为后端绝对路径 /education-center/ai-tutor，合并前端
+    // workflow 后带静态首子路由 teacher。
+    const routes = [
+      {
+        name: 'EducationCenter',
+        path: '/education-center',
+        redirect: '/education-center/learning',
+        children: [
+          {
+            name: 'EducationTutor',
+            path: '/education-center/ai-tutor',
+            children: [
+              {
+                name: 'EducationTutorTeacher',
+                path: 'teacher',
+                meta: { hideInMenu: true, title: '知识讲解' },
+              },
+            ],
+            meta: { title: 'AI 辅学' },
+          },
+        ],
+        meta: { title: '教育中心' },
+      },
+    ] as unknown as RouteRecordRaw[];
+
+    const result = await generate(routes);
+    expect(findByName(result, 'EducationTutor')?.redirect).toBe(
+      '/education-center/ai-tutor/teacher',
+    );
+  });
+
   it('已存在的 redirect 保持不变', async () => {
     const routes = [
       {

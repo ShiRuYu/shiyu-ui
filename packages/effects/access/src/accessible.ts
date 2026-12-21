@@ -165,7 +165,13 @@ async function generateRoutes(
     //   即可正确支持任意层级的深层嵌套（如 /demos/nested/menu2/menu2-1）。
     // - fork 定制：后端菜单可能传入对象形式的 redirect（如 { name }），无法 split，
     //   此时回退到使用 parent.path 拼接（这类 parent 为顶级路由，path 为绝对路径）。
-    if (parent && parent.redirect && isString(parent.redirect)) {
+    // fork 定制：后端菜单子项 path 为绝对路径（如 /education-center/ai-tutor），
+    // 与前端 workflow 子路由合并后 route.path 仍是绝对路径。此时直接拼接，
+    // 不能走 parent.redirect 的 splice 分支，否则生成
+    // /education-center//education-center/ai-tutor/teacher 之类双重前缀导致 404。
+    if (route.path.startsWith('/')) {
+      route.redirect = `${route.path}/${firstChild.path}`;
+    } else if (parent && parent.redirect && isString(parent.redirect)) {
       const parentSplit = parent.redirect.split('/');
       parentSplit.splice(-1, 2, route.path, firstChild.path);
       const redirectPath = parentSplit.join('/');
