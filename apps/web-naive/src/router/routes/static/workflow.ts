@@ -37,6 +37,31 @@ const routes: RouteRecordRaw[] = [
     ],
   },
   {
+    // 文档中心「查看处理任务」与知识工作台按钮跳 /knowledge-center/index，
+    // 该页不在后端菜单中，须在此注册静态子路由，否则落 404。
+    name: 'KnowledgeCenter',
+    path: '/knowledge-center',
+    meta: {
+      hideInBreadcrumb: true,
+      hideInTab: true,
+      title: '知识中心',
+    },
+    children: [
+      {
+        name: 'KnowledgeIndexJobs',
+        path: 'index',
+        component: () =>
+          import('#/features/knowledge/pages/knowledge/index/index.vue'),
+        meta: {
+          hideInBreadcrumb: true,
+          hideInMenu: true,
+          hideInTab: true,
+          title: '处理任务',
+        },
+      },
+    ],
+  },
+  {
     name: 'EducationCenter',
     path: '/education-center',
     meta: {

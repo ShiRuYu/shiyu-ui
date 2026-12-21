@@ -20,6 +20,7 @@ describe('workflow route contract', () => {
   it('merges workflow parents into existing menu hierarchy', () => {
     expect(routes.map((route) => route.name)).toEqual([
       'AppStudio',
+      'KnowledgeCenter',
       'EducationCenter',
     ]);
     expect(routes.map((route) => route.name)).not.toContain(
@@ -33,6 +34,7 @@ describe('workflow route contract', () => {
       expect.arrayContaining([
         '/app-studio/apps/edit',
         '/app-studio/agents/edit',
+        '/knowledge-center/index',
         '/education-center/learning/course/:id',
         '/education-center/practice/questions/:id',
         '/education-center/practice/exams',
@@ -80,6 +82,7 @@ describe('workflow route contract', () => {
     for (const path of [
       '/app-studio/apps/edit?new=true',
       '/app-studio/agents/edit?new=true',
+      '/knowledge-center/index',
       '/education-center/learning/course/42',
       '/education-center/practice/questions/42',
       '/education-center/practice/exams',
