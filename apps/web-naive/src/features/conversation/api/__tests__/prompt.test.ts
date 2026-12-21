@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const requestMock = vi.hoisted(() => ({
+  delete: vi.fn(),
   get: vi.fn(),
   post: vi.fn(),
 }));
@@ -8,6 +9,7 @@ vi.mock('#/shared/api/request', () => ({ requestClient: requestMock }));
 
 import {
   createPrompt,
+  deletePrompt,
   listPrompts,
   previewPrompt,
   publishPrompt,
@@ -31,6 +33,7 @@ describe('conversation prompt facade', () => {
       variables: { question: 'Why?' },
     });
     await publishPrompt('prompt-1');
+    await deletePrompt('prompt-1');
 
     expect(requestMock.get).toHaveBeenCalledWith('/api/conversation/prompts');
     expect(requestMock.post).toHaveBeenNthCalledWith(
@@ -53,6 +56,9 @@ describe('conversation prompt facade', () => {
     expect(requestMock.post).toHaveBeenNthCalledWith(
       3,
       '/api/conversation/prompts/prompt-1/publish',
+    );
+    expect(requestMock.delete).toHaveBeenCalledWith(
+      '/api/conversation/prompts/prompt-1',
     );
   });
 });

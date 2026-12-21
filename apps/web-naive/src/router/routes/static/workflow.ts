@@ -37,7 +37,7 @@ const routes: RouteRecordRaw[] = [
     ],
   },
   {
-    name: 'EducationWorkspace',
+    name: 'EducationCenter',
     path: '/education-center',
     meta: {
       hideInBreadcrumb: true,
@@ -49,6 +49,8 @@ const routes: RouteRecordRaw[] = [
       {
         name: 'EducationLearning',
         path: 'learning',
+        component: () =>
+          import('#/features/education/pages/student/learning.vue'),
         children: [
           {
             name: 'EducationCourseDetail',
@@ -67,6 +69,8 @@ const routes: RouteRecordRaw[] = [
       {
         name: 'EducationPractice',
         path: 'practice',
+        component: () =>
+          import('#/features/education/pages/student/practice.vue'),
         children: [
           {
             name: 'EducationQuestionPractice',
@@ -121,6 +125,8 @@ const routes: RouteRecordRaw[] = [
       {
         name: 'EducationTutor',
         path: 'ai-tutor',
+        component: () =>
+          import('#/features/education/pages/tutor/teacher/index.vue'),
         children: [
           {
             name: 'EducationTutorTeacher',

@@ -157,6 +157,10 @@ export async function createRuntimeApp(data: {
   return requestClient.post<AiAppSummary>('/api/agent/apps', data);
 }
 
+export async function deleteRuntimeApp(appId: string) {
+  return requestClient.delete(`/api/agent/apps/${appId}`);
+}
+
 export async function listRuntimeRuns(limit = 50) {
   return requestClient.get<AiRunSummary[]>('/api/agent/runs', {
     params: { limit },

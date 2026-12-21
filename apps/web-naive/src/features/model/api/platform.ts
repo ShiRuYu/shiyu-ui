@@ -8,6 +8,7 @@ export namespace PlatformApi {
   export interface PlatformOption {
     code: string;
     id: number;
+    isDefault?: string;
     name: string;
   }
 

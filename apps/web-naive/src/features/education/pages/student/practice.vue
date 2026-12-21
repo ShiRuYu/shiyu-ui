@@ -2,7 +2,7 @@
 import type { DataTableColumns } from 'naive-ui';
 
 import { computed, h, onMounted, ref, watch } from 'vue';
-import { useRouter } from 'vue-router';
+import { RouterView, useRoute, useRouter } from 'vue-router';
 
 import { Page } from '@vben/common-ui';
 import { useAccessStore } from '@vben/stores';
@@ -31,6 +31,9 @@ import { $t } from '#/locales';
 
 const accessStore = useAccessStore();
 const router = useRouter();
+const route = useRoute();
+// 子路由（详情/考试等）挂在本页下，命中子路由时只渲染子页。
+const isChildRoute = computed(() => route.name !== 'EducationPractice');
 const loading = ref(false);
 const questions = ref<EducationQuestionApi.PracticeQuestion[]>([]);
 const wrongQuestions = ref<EducationQuestionApi.WrongPracticeQuestion[]>([]);
@@ -192,7 +195,8 @@ watch(activeTab, async (tab) => {
 </script>
 
 <template>
-  <Page>
+  <RouterView v-if="isChildRoute" />
+  <Page v-else>
     <NTabs v-model:value="activeTab" type="line" animated>
       <!-- 学生端：题库练习 -->
       <NTabPane name="student" :tab="$t('page.practice.question')">

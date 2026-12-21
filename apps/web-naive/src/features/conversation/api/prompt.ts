@@ -42,3 +42,7 @@ export function publishPrompt(id: string) {
     `/api/conversation/prompts/${id}/publish`,
   );
 }
+
+export function deletePrompt(id: string) {
+  return requestClient.delete(`/api/conversation/prompts/${id}`);
+}

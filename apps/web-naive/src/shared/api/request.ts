@@ -17,6 +17,8 @@ import { useAccessStore } from '@vben/stores';
 import { message } from '#/adapter/naive';
 import { useAuthStore } from '#/store';
 
+import { applyDeleteMethodOverride } from './method-override';
+
 const { apiURL } = useAppConfig(import.meta.env, import.meta.env.PROD);
 // Domain facades own the complete `/api/{domain}` path. Keep the client
 // origin-only so the `/api` prefix is not duplicated in dev or production.
@@ -186,6 +188,7 @@ function createRequestClient(baseURL: string, options?: RequestClientOptions) {
     fulfilled: async (config) => {
       const accessStore = useAccessStore();
 
+      applyDeleteMethodOverride(config);
       config.headers.Authorization = formatToken(accessStore.accessToken);
       config.headers['Accept-Language'] = preferences.app.locale;
 

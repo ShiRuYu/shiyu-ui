@@ -37,6 +37,22 @@ let streamFlushTimer: ReturnType<typeof setTimeout> | undefined;
 
 const runId = computed(() => runtimeRunId.value || executionId.value);
 
+/** Extract a readable message; never render `[object Object]`. */
+function errorMessage(error: any): string {
+  const candidates = [
+    error?.response?.data?.message,
+    error?.response?.data?.error,
+    typeof error?.message === 'string' ? error.message : undefined,
+    error?.message?.message,
+  ];
+  for (const candidate of candidates) {
+    if (typeof candidate === 'string' && candidate && candidate !== '[object Object]') {
+      return candidate;
+    }
+  }
+  return '操作失败，请稍后重试';
+}
+
 function flushStream() {
   streamFlushTimer = undefined;
   response.value = streamChunks.join('');
@@ -175,7 +191,7 @@ async function onSend() {
     if (!cancelled) {
       flushStream();
       response.value = $t('agent.chatConfigError', {
-        message: error?.message || String(error),
+        message: errorMessage(error),
       });
     } else if (!response.value) {
       response.value = $t('agent.chatStopped');

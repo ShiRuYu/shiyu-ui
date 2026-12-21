@@ -46,14 +46,12 @@ const currentRoleId = computed(() => {
 });
 
 const userRoleList = computed(() => {
-  const info = userStore.userInfo;
-  if (info && Array.isArray((info as any).roles)) {
-    return (info as any).roles.map((r: any) => ({
-      id: r.id ?? r.roleId,
-      name: r.name ?? r.roleName,
-    }));
-  }
-  return [];
+  const info = userStore.userInfo as any;
+  // UserInfo.roles 是字符串数组（code），对象形态在 roleOptions。
+  const source = Array.isArray(info?.roleOptions) ? info.roleOptions : [];
+  return source
+    .map((r: any) => ({ id: r.id ?? r.roleId, name: r.name ?? r.roleName }))
+    .filter((r: any) => typeof r.id === 'number' && r.name);
 });
 
 async function handleSwitchRole(roleId: number) {

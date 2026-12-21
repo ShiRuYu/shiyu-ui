@@ -343,6 +343,44 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/agent/apps/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** 删除 AI 应用 */
+    delete: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: number;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            '*/*': components['schemas']['ResultVoid'];
+          };
+        };
+      };
+    };
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/agent/apps/{id}/execute': {
     parameters: {
       query?: never;
@@ -1640,6 +1678,44 @@ export interface paths {
     put?: never;
     post: operations['preview'];
     delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/conversation/prompts/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** 删除 Prompt 模板 */
+    delete: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path: {
+          id: number;
+        };
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            '*/*': components['schemas']['ResultVoid'];
+          };
+        };
+      };
+    };
     options?: never;
     head?: never;
     patch?: never;
@@ -7361,6 +7437,8 @@ export interface components {
       code?: string;
       /** Format: int64 */
       id?: number;
+      /** @description 是否默认：Y 是，N 否 */
+      isDefault?: string;
       name?: string;
       value?: string;
     };
@@ -9098,6 +9176,8 @@ export interface components {
       code?: number;
       data?: components['schemas']['IdNameOptionVO'][];
       error?: string;
+      /** @description 是否默认：Y 是，N 否 */
+      isDefault?: string;
       message?: string;
       success?: boolean;
       traceId?: string;

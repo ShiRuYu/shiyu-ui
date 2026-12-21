@@ -79,7 +79,8 @@ export function useSchema(options?: {
       component: 'Input',
       fieldName: 'email',
       label: $t('system.user.email'),
-      rules: z.string().email($t('ui.formRules.email')).optional(),
+      // 空字符串表示未填写：optional 只放行 undefined，须显式放行 ''
+      rules: z.union([z.literal(''), z.string().email($t('ui.formRules.email'))]).optional(),
     },
     {
       component: 'Input',
@@ -92,8 +93,10 @@ export function useSchema(options?: {
       fieldName: 'phone',
       label: $t('system.user.phone'),
       rules: z
-        .string()
-        .regex(/^1[3-9]\d{9}$/, $t('ui.formRules.phone'))
+        .union([
+          z.literal(''),
+          z.string().regex(/^1[3-9]\d{9}$/, $t('ui.formRules.phone')),
+        ])
         .optional(),
     },
     {
@@ -135,6 +138,10 @@ export function useSchema(options?: {
       },
       fieldName: 'roleIds',
       label: $t('system.user.role'),
+      // 无角色用户列表不可见且无法管理，后端同样拒绝空角色建号/保存
+      rules: z
+        .array(z.number())
+        .min(1, $t('ui.formRules.required', [$t('system.user.role')])),
     },
     {
       component: 'RadioGroup',

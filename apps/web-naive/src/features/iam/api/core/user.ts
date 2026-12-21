@@ -80,11 +80,14 @@ export function mapUserDetailToUserInfo(detail: UserDetailInfo): UserInfo {
     extInfo,
     homePath: '',
     realName: detail.nickName ?? detail.username,
+    // 角色切换下拉需要 id/name 对象，roles 已压成字符串，另存一份。
+    roleOptions: (detail.roles ?? []).filter(
+      (role) => typeof role.id === 'number',
+    ),
     roles: (detail.roles ?? [])
       .map((role) => role.code ?? role.name)
       .filter(
-        (code): code is string =>
-          typeof code === 'string' && code.length > 0,
+        (code): code is string => typeof code === 'string' && code.length > 0,
       ),
     token: '',
     userId: String(detail.id),
@@ -96,8 +99,9 @@ export function mapUserDetailToUserInfo(detail: UserDetailInfo): UserInfo {
  * 获取用户信息（已映射为 UserInfo）
  */
 export async function getUserInfoApi(): Promise<UserInfo> {
-  const detail =
-    await requestClient.get<UserDetailInfo>('/api/iam/users/detail');
+  const detail = await requestClient.get<UserDetailInfo>(
+    '/api/iam/users/detail',
+  );
   return mapUserDetailToUserInfo(detail);
 }
 

@@ -14,7 +14,11 @@ import {
   NTag,
 } from 'naive-ui';
 
-import { listRuntimeApps, listRuntimeAppVersions } from '#/features/agent';
+import {
+  deleteRuntimeApp,
+  listRuntimeApps,
+  listRuntimeAppVersions,
+} from '#/features/agent';
 import { PlatformWorkspaceShell } from '#/shared';
 
 const router = useRouter();
@@ -22,6 +26,7 @@ const apps = ref<AiAppSummary[]>([]);
 const appVersions = ref<Record<string, AiAppVersionSummary[]>>({});
 const loading = ref(false);
 const loadError = ref(false);
+const deletingId = ref('');
 let disposed = false;
 let latestRequestId = 0;
 const draftCount = computed(
@@ -80,6 +85,19 @@ onBeforeUnmount(() => {
   latestRequestId += 1;
 });
 
+async function removeApp(app: AiAppSummary) {
+  if (deletingId.value) return;
+  deletingId.value = app.id;
+  try {
+    await deleteRuntimeApp(app.id);
+    if (!disposed) await loadApps();
+  } catch {
+    if (!disposed) loadError.value = true;
+  } finally {
+    if (!disposed) deletingId.value = '';
+  }
+}
+
 function openApp(app: AiAppSummary) {
   router.push({ path: '/workspace/agent', query: { appId: app.id } });
 }
@@ -136,6 +154,14 @@ function openApp(app: AiAppSummary) {
         ><template #suffix>
           <NButton text type="primary" @click="openApp(app)">
             打开工作区
+          </NButton>
+          <NButton
+            text
+            type="error"
+            :loading="deletingId === app.id"
+            @click="removeApp(app)"
+          >
+            删除
           </NButton>
         </template>
       </NListItem>

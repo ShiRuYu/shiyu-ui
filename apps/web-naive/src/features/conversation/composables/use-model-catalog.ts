@@ -5,10 +5,12 @@ import { getPlatformOptions } from '#/features/model';
 
 /** Owns the platform/model catalog selectors of the chat workspace. */
 export function useModelCatalog() {
-  const platformOptions = ref<Array<{ code: string; label: string; value: number }>>(
-    [],
-  );
-  const modelOptions = ref<Array<{ label: string; value: string }>>([]);
+  const platformOptions = ref<
+    Array<{ code: string; isDefault?: string; label: string; value: number }>
+  >([]);
+  const modelOptions = ref<
+    Array<{ isDefault?: string; label: string; value: string }>
+  >([]);
   const selectedPlatformId = ref<number>();
   const selectedModel = ref<string>();
   const loadingPlatforms = ref(false);
@@ -36,12 +38,15 @@ export function useModelCatalog() {
       modelOptions.value = (models ?? [])
         .filter((item) => item.value)
         .map((item) => ({
+          isDefault: item.isDefault,
           label: item.name || item.value || '',
           value: item.value || '',
         }));
       selectedModel.value =
         modelOptions.value.find((item) => item.value === preferredModel)
-          ?.value ?? modelOptions.value[0]?.value;
+          ?.value ??
+        modelOptions.value.find((item) => item.isDefault === 'Y')?.value ??
+        modelOptions.value[0]?.value;
     } catch {
       if (disposed || requestId !== latestModelRequest) return;
       catalogError.value = true;
@@ -64,10 +69,13 @@ export function useModelCatalog() {
       if (disposed || requestId !== latestPlatformRequest) return;
       platformOptions.value = (platforms ?? []).map((item) => ({
         code: item.code,
+        isDefault: item.isDefault,
         label: item.name,
         value: item.id,
       }));
-      selectedPlatformId.value = platformOptions.value[0]?.value;
+      selectedPlatformId.value =
+        platformOptions.value.find((item) => item.isDefault === 'Y')?.value ??
+        platformOptions.value[0]?.value;
       if (selectedPlatformId.value) {
         await loadModels(selectedPlatformId.value);
       }
@@ -97,10 +105,7 @@ export function useModelCatalog() {
   }
 
   /** Applies a conversation's saved platform/model; clears when it has none. */
-  async function applyConversationModel(
-    platformCode?: string,
-    model?: string,
-  ) {
+  async function applyConversationModel(platformCode?: string, model?: string) {
     const selectedPlatform = platformOptions.value.find(
       (item) => item.code === platformCode,
     );

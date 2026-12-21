@@ -66,6 +66,7 @@ export namespace ChatApi {
   export interface OptionItem {
     code?: string;
     id: number;
+    isDefault?: string;
     name: string;
     value?: string;
   }

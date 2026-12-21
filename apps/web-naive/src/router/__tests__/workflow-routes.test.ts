@@ -20,7 +20,7 @@ describe('workflow route contract', () => {
   it('merges workflow parents into existing menu hierarchy', () => {
     expect(routes.map((route) => route.name)).toEqual([
       'AppStudio',
-      'EducationWorkspace',
+      'EducationCenter',
     ]);
     expect(routes.map((route) => route.name)).not.toContain(
       'EducationPractice',
@@ -46,9 +46,17 @@ describe('workflow route contract', () => {
     );
   });
 
+  it('gives learning/practice parents a component so they are not blank', () => {
+    const center = routes.find((route) => route.name === 'EducationCenter');
+    for (const name of ['EducationLearning', 'EducationPractice']) {
+      const child = center?.children?.find((route) => route.name === name);
+      expect(child?.component).toBeDefined();
+    }
+  });
+
   it('keeps workflow pages out of primary navigation', () => {
     expect(
-      routes.find((route) => route.name === 'EducationWorkspace')?.meta,
+      routes.find((route) => route.name === 'EducationCenter')?.meta,
     ).toMatchObject({ hideInMenu: true, hideInTab: true });
 
     const visit = (route: (typeof routes)[number]) => {

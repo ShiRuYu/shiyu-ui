@@ -18,6 +18,7 @@ import {
 
 import {
   createPrompt,
+  deletePrompt,
   listPrompts,
   previewPrompt,
   publishPrompt,
@@ -29,6 +30,7 @@ const prompts = ref<PromptSummary[]>([]);
 const loading = ref(false);
 const saving = ref(false);
 const publishingId = ref('');
+const deletingId = ref('');
 const loadError = ref('');
 const title = ref('');
 const template = ref('');
@@ -99,6 +101,20 @@ async function publish(item: PromptSummary) {
     if (!disposed) notice.error('Prompt 发布失败，请稍后重试');
   } finally {
     if (!disposed) publishingId.value = '';
+  }
+}
+async function remove(item: PromptSummary) {
+  if (deletingId.value) return;
+  deletingId.value = item.id;
+  try {
+    await deletePrompt(item.id);
+    if (disposed) return;
+    await load();
+    if (!disposed) notice.success('Prompt 已删除');
+  } catch {
+    if (!disposed) notice.error('Prompt 删除失败，请稍后重试');
+  } finally {
+    if (!disposed) deletingId.value = '';
   }
 }
 async function previewTemplate() {
@@ -191,6 +207,14 @@ onUnmounted(() => {
                   @click="publish(item)"
                 >
                   发布
+                </NButton>
+                <NButton
+                  size="small"
+                  type="error"
+                  :loading="deletingId === item.id"
+                  @click="remove(item)"
+                >
+                  删除
                 </NButton>
               </NSpace>
             </NSpace>

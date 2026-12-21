@@ -22,9 +22,6 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
   VbenAvatar,
   VbenIcon,
@@ -197,7 +194,9 @@ if (props.enableShortcutKey) {
         </div>
       </div>
     </DropdownMenuTrigger>
-    <DropdownMenuContent class="mr-2 min-w-60 p-0 pb-1">
+    <DropdownMenuContent
+      class="mr-2 max-w-[calc(100vw-1rem)] min-w-60 p-0 pb-1"
+    >
       <div ref="refContent">
         <DropdownMenuLabel class="flex items-center p-3">
           <VbenAvatar
@@ -234,61 +233,41 @@ if (props.enableShortcutKey) {
         />
 
         <template v-if="tenants.length > 0">
-          <DropdownMenuSub>
-            <DropdownMenuSubTrigger
-              class="mx-1 cursor-pointer rounded-sm py-1 text-sm data-[highlighted]:bg-accent"
-            >
-              <span class="text-muted-foreground">租户：</span>
-              <span class="flex-1">{{
-                tenants.find((tenant) => tenant.id === currentTenantId)
-                  ?.pathName ??
-                tenants.find((tenant) => tenant.id === currentTenantId)?.name ??
-                '未选择'
-              }}</span>
-            </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent class="min-w-36">
-              <DropdownMenuItem
-                v-for="tenant in tenants"
-                :key="tenant.id"
-                class="flex cursor-pointer items-center rounded-sm py-1 text-sm"
-                :class="{ 'text-green-400': tenant.id === currentTenantId }"
-                @click="emit('switchTenant', tenant.id)"
-              >
-                <Check
-                  v-if="tenant.id === currentTenantId"
-                  class="mr-2 size-4"
-                />
-                <span v-else class="mr-2 inline-block size-4"></span>
-                {{ tenant.pathName ?? tenant.name }}
-              </DropdownMenuItem>
-            </DropdownMenuSubContent>
-          </DropdownMenuSub>
+          <DropdownMenuLabel
+            class="px-3 pt-2 pb-0 text-xs text-muted-foreground"
+          >
+            租户
+          </DropdownMenuLabel>
+          <DropdownMenuItem
+            v-for="tenant in tenants"
+            :key="tenant.id"
+            class="mx-1 flex cursor-pointer items-center rounded-sm py-1 text-sm"
+            :class="{ 'text-green-400': tenant.id === currentTenantId }"
+            @click="emit('switchTenant', tenant.id)"
+          >
+            <Check v-if="tenant.id === currentTenantId" class="mr-2 size-4" />
+            <span v-else class="mr-2 inline-block size-4"></span>
+            {{ tenant.pathName ?? tenant.name }}
+          </DropdownMenuItem>
         </template>
 
         <template v-if="roles.length > 0">
-          <DropdownMenuSub>
-            <DropdownMenuSubTrigger
-              class="mx-1 cursor-pointer rounded-sm py-1 text-sm data-[highlighted]:bg-accent"
-            >
-              <span class="text-muted-foreground">角色：</span>
-              <span class="flex-1">{{
-                roles.find((role) => role.id === currentRoleId)?.name ?? tagText
-              }}</span>
-            </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent class="min-w-36">
-              <DropdownMenuItem
-                v-for="role in roles"
-                :key="role.id"
-                class="flex cursor-pointer items-center rounded-sm py-1 text-sm"
-                :class="{ 'text-green-400': role.id === currentRoleId }"
-                @click="emit('switchRole', role.id)"
-              >
-                <Check v-if="role.id === currentRoleId" class="mr-2 size-4" />
-                <span v-else class="mr-2 inline-block size-4"></span>
-                {{ role.name }}
-              </DropdownMenuItem>
-            </DropdownMenuSubContent>
-          </DropdownMenuSub>
+          <DropdownMenuLabel
+            class="px-3 pt-2 pb-0 text-xs text-muted-foreground"
+          >
+            角色
+          </DropdownMenuLabel>
+          <DropdownMenuItem
+            v-for="role in roles"
+            :key="role.id"
+            class="mx-1 flex cursor-pointer items-center rounded-sm py-1 text-sm"
+            :class="{ 'text-green-400': role.id === currentRoleId }"
+            @click="emit('switchRole', role.id)"
+          >
+            <Check v-if="role.id === currentRoleId" class="mr-2 size-4" />
+            <span v-else class="mr-2 inline-block size-4"></span>
+            {{ role.name }}
+          </DropdownMenuItem>
         </template>
 
         <DropdownMenuSeparator v-if="menus?.length" />

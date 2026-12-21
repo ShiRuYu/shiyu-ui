@@ -327,11 +327,11 @@ const [Modal, modalApi] = useVbenModal<SystemTenantApi.SystemTenant>({
 <template>
   <Modal :title="getTitle" class="w-[94vw] max-w-[920px]">
     <NTabs v-if="!formData?.id" animated type="line">
-      <NTabPane name="base" :tab="$t('system.tenant.baseInfo')">
+      <NTabPane display-directive="show" name="base" :tab="$t('system.tenant.baseInfo')">
         <Form class="mx-4" />
       </NTabPane>
 
-      <NTabPane name="menus" :tab="$t('system.tenant.initialMenus')">
+      <NTabPane display-directive="show" name="menus" :tab="$t('system.tenant.initialMenus')">
         <NSpin :show="initializationLoading">
           <NAlert class="mb-2" type="info">
             默认未勾选任何菜单（最小权限），请按需勾选；提交时至少选择一项。
@@ -371,7 +371,7 @@ const [Modal, modalApi] = useVbenModal<SystemTenantApi.SystemTenant>({
         </NSpin>
       </NTabPane>
 
-      <NTabPane name="auth-codes" :tab="$t('system.tenant.initialAuthCodes')">
+      <NTabPane display-directive="show" name="auth-codes" :tab="$t('system.tenant.initialAuthCodes')">
         <div class="space-y-3">
           <NAlert type="info">
             默认未勾选任何权限码（最小权限），请按需勾选；提交时至少选择一项。

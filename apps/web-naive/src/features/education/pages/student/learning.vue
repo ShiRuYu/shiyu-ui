@@ -2,7 +2,7 @@
 import type { EducationCourseApi } from '#/features/education';
 
 import { computed, onMounted, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { RouterView, useRoute, useRouter } from 'vue-router';
 
 import { Page } from '@vben/common-ui';
 import { useAccessStore } from '@vben/stores';
@@ -27,6 +27,9 @@ import { $t } from '#/locales';
 
 const accessStore = useAccessStore();
 const router = useRouter();
+const route = useRoute();
+// 子路由（详情/考试等）挂在本页下，命中子路由时只渲染子页。
+const isChildRoute = computed(() => route.name !== 'EducationLearning');
 const loading = ref(false);
 const courses = ref<EducationCourseApi.Course[]>([]);
 const pageNum = ref(1);
@@ -81,7 +84,8 @@ onMounted(() => {
 </script>
 
 <template>
-  <Page>
+  <RouterView v-if="isChildRoute" />
+  <Page v-else>
     <NTabs v-model:value="activeTab" type="line" animated>
       <!-- 学生端：课程浏览 -->
       <NTabPane name="student" :tab="$t('page.learning.course')">
