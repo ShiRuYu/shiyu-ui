@@ -7,6 +7,10 @@ import { startProgress, stopProgress } from '@vben/utils';
 
 import { accessRoutes, coreRouteNames } from '#/router/routes';
 import { useAuthStore } from '#/store';
+import {
+  CHANGE_PASSWORD_PATH,
+  isMustChangePassword,
+} from '#/store/must-change-password';
 
 import { generateAccess } from './access';
 
@@ -61,6 +65,24 @@ function setupAccessGuard(router: Router) {
     const accessStore = useAccessStore();
     const userStore = useUserStore();
     const authStore = useAuthStore();
+
+    // 强制改密未完成：除改密页与登录页外一律拦截回改密页，
+    // 刷新、直达 URL、登录页带 token 跳转都绕不过。
+    if (
+      accessStore.accessToken &&
+      isMustChangePassword() &&
+      to.path !== CHANGE_PASSWORD_PATH &&
+      to.path !== LOGIN_PATH
+    ) {
+      return { path: CHANGE_PASSWORD_PATH, replace: true };
+    }
+    if (
+      to.path === LOGIN_PATH &&
+      accessStore.accessToken &&
+      isMustChangePassword()
+    ) {
+      return { path: CHANGE_PASSWORD_PATH, replace: true };
+    }
 
     // 基本路由，这些路由不需要进入权限拦截
     if (coreRouteNames.includes(to.name as string)) {

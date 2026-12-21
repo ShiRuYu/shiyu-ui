@@ -17,6 +17,8 @@ export namespace AuthApi {
 
   export interface LoginResult {
     accessToken: string;
+    /** 仍在使用种子默认口令时为 true，前端须强制改密后才能进主界面。 */
+    mustChangePassword?: boolean;
     homeTenantId?: number;
     currentTenantId?: number;
     switchMode?: string;

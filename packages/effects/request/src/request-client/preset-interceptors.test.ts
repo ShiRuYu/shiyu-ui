@@ -62,6 +62,23 @@ describe('authentication response handling', () => {
     expect(showMessage).toHaveBeenCalledOnce();
   });
 
+  it.each([409, 422, 429])(
+    'shows a specific message for HTTP %s instead of an internal error',
+    async (status) => {
+      const showMessage = vi.fn();
+      const messageInterceptor = errorMessageResponseInterceptor(showMessage);
+      const error = {
+        response: { data: { code: status }, status },
+      } as any;
+
+      await expect(messageInterceptor.rejected?.(error)).rejects.toBe(error);
+      expect(showMessage).toHaveBeenCalledOnce();
+      expect(showMessage.mock.calls[0]?.[0]).not.toContain(
+        'internalServerError',
+      );
+    },
+  );
+
   it('rejects queued requests when the shared token refresh fails', async () => {
     const client = createClient();
     const doReAuthenticate = vi.fn().mockResolvedValue(undefined);

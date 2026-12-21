@@ -4,6 +4,8 @@ import type { MenuRecordRaw } from '@vben-core/typings';
 
 import { acceptHMRUpdate, defineStore } from 'pinia';
 
+import { getBrowserStorage } from '../storage';
+
 type AccessToken = null | string;
 
 interface AccessState {
@@ -97,7 +99,11 @@ export const useAccessStore = defineStore('core-access', {
     // 注意：lockScreenPassword 不进持久化——锁屏密码只保留在内存会话里，
     // 刷新页面后锁屏状态仍在但密码已失效，用户可通过锁屏页的“返回登录”重新登录；
     // 旧版曾把 refreshToken 也写进持久化，但后端不签发 refresh token，该字段恒为 null，已删除。
+    // accessToken 只进 sessionStorage：同标签刷新可恢复登录，关标签即清除，
+    // 不再长期落在 localStorage 里被 XSS 一次读走（SecureLS 密钥随 bundle 下发，
+    // 只是混淆不是安全边界）。旧 localStorage 残留由 initStores 启动时清理。
     pick: ['accessToken', 'accessCodes', 'isLockScreen'],
+    storage: getBrowserStorage('sessionStorage'),
   },
   state: (): AccessState => ({
     accessCodes: [],

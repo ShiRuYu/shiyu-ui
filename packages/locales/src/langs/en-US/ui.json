@@ -123,6 +123,9 @@
       "unauthorized": "Unauthorized. Please log in to continue.",
       "forbidden": "Forbidden. You do not have permission to access this resource.",
       "notFound": "Not Found. The requested resource could not be found.",
+      "conflict": "The current state has changed or conflicts with this request. Please refresh and try again.",
+      "unprocessableContent": "The request was not accepted. Please check it and try again.",
+      "tooManyRequests": "Too many requests. Please try again later.",
       "internalServerError": "Internal Server Error. Something went wrong on our end. Please try again later."
     }
   },

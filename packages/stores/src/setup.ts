@@ -11,6 +11,7 @@ let pinia: Pinia;
 
 type SecureLSStorage = {
   get(key: string): any;
+  remove?(key: string): void;
   set(key: string, value: unknown): void;
 };
 
@@ -66,6 +67,14 @@ export async function initStores(app: App, options: InitStoreOptions) {
     isCompression: true,
     metaKey: `${namespace}-secure-meta`,
   });
+  // access store 已改 sessionStorage 持久化；清掉旧版留在 localStorage
+  // （含 SecureLS 形态）的 core-access 残留，避免旧 token 长期躺在盘上。
+  try {
+    ls.remove?.(`${namespace}-core-access`);
+    globalThis.localStorage?.removeItem(`${namespace}-core-access`);
+  } catch {
+    // 存储不可用时忽略，不阻断启动
+  }
   pinia.use(
     createPersistedState({
       // key $appName-$store.id

@@ -187,6 +187,18 @@ export const errorMessageResponseInterceptor = (
           errorMessage = $t('ui.fallback.http.requestTimeout');
           break;
         }
+        case 409: {
+          errorMessage = $t('ui.fallback.http.conflict');
+          break;
+        }
+        case 422: {
+          errorMessage = $t('ui.fallback.http.unprocessableContent');
+          break;
+        }
+        case 429: {
+          errorMessage = $t('ui.fallback.http.tooManyRequests');
+          break;
+        }
         default: {
           errorMessage = $t('ui.fallback.http.internalServerError');
         }

@@ -14,13 +14,20 @@ const mocks = vi.hoisted(() => ({
   },
   currentRoute: { value: { fullPath: '/dashboard', path: '/dashboard' } },
   resetAllStores: vi.fn(),
+  routerPush: vi.fn(),
   routerReplace: vi.fn(),
-  userStore: { setUserInfo: vi.fn() },
+  userStore: {
+    setCurrentTenant: vi.fn(),
+    setHomeTenant: vi.fn(),
+    setTenants: vi.fn(),
+    setUserInfo: vi.fn(),
+  },
 }));
 
 vi.mock('vue-router', () => ({
   useRouter: () => ({
     currentRoute: mocks.currentRoute,
+    push: mocks.routerPush,
     replace: mocks.routerReplace,
   }),
 }));
@@ -36,14 +43,19 @@ vi.mock('@vben/preferences', () => ({
 }));
 
 vi.mock('#/adapter/naive', () => ({
-  notification: { success: vi.fn() },
+  notification: { success: vi.fn(), warning: vi.fn() },
 }));
 
 vi.mock('#/features/iam', () => ({
-  getAccessCodesApi: vi.fn(),
-  getUserInfoApi: vi.fn(),
+  getAccessCodesApi: vi.fn().mockResolvedValue([]),
+  getUserInfoApi: vi
+    .fn()
+    .mockResolvedValue({ homePath: '/dashboard', realName: 'Admin' }),
+  getUserTenantsApi: vi.fn(),
   loginApi: vi.fn(),
   logoutApi: vi.fn().mockResolvedValue(undefined),
+  switchCurrentRoleApi: vi.fn(),
+  switchTenantApi: vi.fn(),
 }));
 
 vi.mock('#/locales', () => ({ $t: (key: string) => key }));
@@ -106,5 +118,33 @@ describe('authStore.logout', () => {
     }
 
     expect(fullPath).toBe(LOGIN_PATH);
+  });
+});
+
+describe('authStore.establishSession mustChangePassword', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    vi.clearAllMocks();
+    localStorage.clear();
+  });
+
+  it('redirects to change-password instead of home when flag is true', async () => {
+    await useAuthStore().establishSession({
+      accessToken: 'token',
+      mustChangePassword: true,
+    } as any);
+
+    expect(mocks.routerReplace).toHaveBeenCalledWith('/auth/change-password');
+    expect(mocks.routerPush).not.toHaveBeenCalled();
+    expect(localStorage.getItem('shiyu-must-change-password')).toBe('1');
+  });
+
+  it('goes home and clears the flag when flag is absent', async () => {
+    localStorage.setItem('shiyu-must-change-password', '1');
+
+    await useAuthStore().establishSession({ accessToken: 'token' } as any);
+
+    expect(mocks.routerPush).toHaveBeenCalledWith('/dashboard');
+    expect(localStorage.getItem('shiyu-must-change-password')).toBeNull();
   });
 });

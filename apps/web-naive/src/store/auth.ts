@@ -20,6 +20,11 @@ import {
   switchTenantApi,
 } from '#/features/iam';
 
+import {
+  CHANGE_PASSWORD_PATH,
+  setMustChangePassword,
+} from './must-change-password';
+
 export const useAuthStore = defineStore('auth', () => {
   const accessStore = useAccessStore();
   const userStore = useUserStore();
@@ -75,6 +80,20 @@ export const useAuthStore = defineStore('auth', () => {
     userStore.setUserInfo(userInfo);
     accessStore.setAccessCodes(accessCodes);
 
+    // 种子默认口令未改：不进主界面，强制跳改密页；标记持久化，
+    // 路由守卫据此拦截一切其他页面，刷新也绕不过。
+    setMustChangePassword(loginResult.mustChangePassword === true);
+    if (loginResult.mustChangePassword) {
+      accessStore.setLoginExpired(false);
+      await router.replace(CHANGE_PASSWORD_PATH);
+      notification.warning({
+        content: '请先修改默认密码',
+        description: '当前仍在使用初始密码，修改后才能进入系统',
+        duration: 5000,
+      });
+      return { userInfo };
+    }
+
     if (accessStore.loginExpired) {
       accessStore.setLoginExpired(false);
     } else {
@@ -124,6 +143,7 @@ export const useAuthStore = defineStore('auth', () => {
       }
     }
     resetAllStores();
+    setMustChangePassword(false);
     accessStore.setLoginExpired(false);
 
     // 已经在登录页时不能再带 redirect：此时 currentRoute.fullPath 就是登录页本身，

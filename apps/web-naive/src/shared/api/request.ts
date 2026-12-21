@@ -119,6 +119,15 @@ function getFriendlyErrorMessage(fallbackMsg: string, error: any): string {
     case 408: {
       return $t('ui.fallback.http.requestTimeout');
     }
+    case 409: {
+      return $t('ui.fallback.http.conflict');
+    }
+    case 422: {
+      return $t('ui.fallback.http.unprocessableContent');
+    }
+    case 429: {
+      return $t('ui.fallback.http.tooManyRequests');
+    }
     default: {
       return $t('ui.fallback.http.internalServerError');
     }

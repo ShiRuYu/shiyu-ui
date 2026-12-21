@@ -90,6 +90,15 @@ const coreRoutes: RouteRecordRaw[] = [
         },
       },
       {
+        name: 'ChangePassword',
+        path: 'change-password',
+        component: () =>
+          import('#/app/pages/core/authentication/change-password.vue'),
+        meta: {
+          title: '修改密码',
+        },
+      },
+      {
         name: 'ForgetPassword',
         path: 'forget-password',
         component: () =>
