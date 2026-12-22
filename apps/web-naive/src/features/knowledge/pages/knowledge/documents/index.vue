@@ -68,6 +68,10 @@ import KnowledgeEmptyState from '#/features/knowledge/ui/knowledge-empty-state.v
 import KnowledgeSpaceHeader from '#/features/knowledge/ui/knowledge-space-header.vue';
 import KnowledgeStatusTag from '#/features/knowledge/ui/knowledge-status-tag.vue';
 import { formatBackendDateTime } from '#/features/knowledge/utils/date';
+import {
+  openPreviewWindow,
+  showBlobInPreviewWindow,
+} from '#/features/knowledge/utils/preview-window';
 import { useKnowledgeStore } from '#/store';
 
 const message = useMessage();
@@ -436,22 +440,22 @@ async function rollback(versionId: number) {
   });
 }
 async function preview(row: KnowledgeDocument) {
+  // 点击时同步预开窗口：异步取完 blob 再 open 可能丢用户手势被拦截，
+  // 且不能带 noopener 判返回值（带了恒为 null，会误报拦截）。
+  const win = openPreviewWindow();
+  if (!win) {
+    message.error('浏览器拦截了预览窗口，请允许弹出窗口后重试');
+    return;
+  }
   try {
     const blob = await previewDocument(row.id);
-    if (disposed) return;
-    const url = URL.createObjectURL(blob);
-    const win = window.open(url, '_blank', 'noopener');
-    if (!win) {
-      URL.revokeObjectURL(url);
-      message.error('浏览器拦截了预览窗口，请允许弹出窗口后重试');
+    if (disposed) {
+      win.close();
       return;
     }
-    // 新窗口加载完成后再回收 URL；加载失败或窗口未触发 load 时用兜底定时回收。
-    win.addEventListener('load', () => URL.revokeObjectURL(url), {
-      once: true,
-    });
-    window.setTimeout(() => URL.revokeObjectURL(url), 300_000);
+    showBlobInPreviewWindow(win, blob);
   } catch {
+    win.close();
     if (!disposed) message.error('文档预览失败，请稍后重试');
   }
 }

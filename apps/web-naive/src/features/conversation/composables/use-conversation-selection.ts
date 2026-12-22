@@ -31,12 +31,22 @@ export function useConversationSelection(options: {
     disposed = true;
   }
 
+  /** Keeps the first occurrence of each conversation id. */
+  function uniqueById(items: ConversationListItem[]) {
+    const seen = new Set<string>();
+    return items.filter((item) => {
+      if (seen.has(item.id)) return false;
+      seen.add(item.id);
+      return true;
+    });
+  }
+
   async function loadConversationList() {
     try {
       const result =
         (await listConversations(0, CONVERSATION_PAGE_SIZE)) ?? [];
       if (disposed) return;
-      conversations.value = result;
+      conversations.value = uniqueById(result);
       conversationsExhausted.value =
         result.length < CONVERSATION_PAGE_SIZE;
     } catch {
@@ -55,7 +65,9 @@ export function useConversationSelection(options: {
           CONVERSATION_PAGE_SIZE,
         )) ?? [];
       if (disposed) return;
-      conversations.value = [...conversations.value, ...result];
+      // Prepending a just-created conversation shifts offsets, so a later
+      // page can repeat an already-listed id; never show it twice.
+      conversations.value = uniqueById([...conversations.value, ...result]);
       if (result.length < CONVERSATION_PAGE_SIZE)
         conversationsExhausted.value = true;
     } catch {
@@ -66,7 +78,9 @@ export function useConversationSelection(options: {
   }
 
   function prependConversation(conversation: ConversationListItem) {
-    conversations.value = [conversation, ...conversations.value];
+    // An idempotent replay can return a conversation the list already
+    // holds; move it to the top instead of listing it twice.
+    conversations.value = uniqueById([conversation, ...conversations.value]);
   }
 
   function setActiveConversation(

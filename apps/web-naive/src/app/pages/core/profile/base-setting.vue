@@ -3,7 +3,7 @@ import type { RoleInfo } from '@vben/types';
 
 import type { VbenFormSchema } from '#/adapter/form';
 
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
 import { ProfileBaseSetting } from '@vben/common-ui';
@@ -119,13 +119,24 @@ async function switchTimezone() {
   }
 }
 
+// 个人中心路由未开 keepAlive，切走即卸载、模板 ref 置 null。
+// onMounted 里的异步请求若在切走后才返回，无守卫地
+// profileBaseSettingRef.value.getFormApi() 会抛
+// "Cannot read properties of null (reading 'getFormApi')"，
+// 还会被 catch 弹到切过去的页面（如用户管理）上。
+let disposed = false;
+onUnmounted(() => {
+  disposed = true;
+});
+
 onMounted(async () => {
   try {
     // 这里要原始 UserDetailInfo：角色下拉需要 RoleVO 对象数组
     // （id / name / code），映射后的 UserInfo.roles 只有字符串。
     const data = (await getUserDetailApi()) as any;
+    if (disposed) return;
     userStore.setUserInfo(data);
-    profileBaseSettingRef.value.getFormApi().setValues({
+    profileBaseSettingRef.value?.getFormApi()?.setValues({
       nickName: data.nickName ?? data.realName,
       username: data.username,
       email: data.email,
@@ -146,10 +157,13 @@ onMounted(async () => {
 
     selectedTenantId.value = userStore.currentTenantId;
     await authStore.refreshTenantInfo();
+    if (disposed) return;
     selectedTenantId.value = userStore.currentTenantId;
     await loadTimezone();
   } catch (error: any) {
-    message.error(error?.message ?? '获取用户信息失败');
+    if (!disposed) {
+      message.error(error?.message ?? '获取用户信息失败');
+    }
   }
 });
 </script>

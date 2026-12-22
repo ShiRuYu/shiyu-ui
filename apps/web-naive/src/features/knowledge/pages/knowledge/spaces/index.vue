@@ -64,6 +64,8 @@ const editing = ref<KnowledgeSpace>();
 const formRef = ref<FormInst>();
 const members = ref<SpaceMember[]>([]);
 const membersLoaded = ref(false);
+/** 打开编辑时加载到的成员快照（JSON），未变更时不全量替换。 */
+const loadedMembersSnapshot = ref('');
 const confirmCode = ref('');
 let disposed = false;
 let latestListRequest = 0;
@@ -177,6 +179,7 @@ async function open(row?: KnowledgeSpace) {
     const result = await getSpaceMembers(row.id);
     if (disposed || requestId !== latestOpenRequest) return;
     members.value = result;
+    loadedMembersSnapshot.value = JSON.stringify(result);
     membersLoaded.value = true;
   } catch {
     if (!disposed && requestId === latestOpenRequest) {
@@ -259,6 +262,7 @@ async function saveMembersOnly() {
   try {
     await replaceSpaceMembers(editing.value.id, members.value);
     if (disposed) return;
+    loadedMembersSnapshot.value = JSON.stringify(members.value);
     membersSaveFailed.value = false;
     message.success('空间成员已保存');
     show.value = false;
@@ -297,9 +301,14 @@ async function save() {
     const result = editing.value
       ? await updateSpace(editing.value.id, toUpdatePayload(form))
       : await createSpace(toCreatePayload(form));
-    if (editing.value) {
+    if (
+      editing.value &&
+      JSON.stringify(members.value) !== loadedMembersSnapshot.value
+    ) {
       // 空间与成员是两步写：空间已更新、成员未保存时明确区分，
-      // 不关闭弹窗，允许只重试成员。
+      // 不关闭弹窗，允许只重试成员。成员未变更时跳过全量替换：
+      // 种子空间（如教育域 DEMO_EDU_MATH）可能没有成员行，空列表
+      // 替换会被后端以“至少需要一个管理员”拒绝，原样保存不应报错。
       try {
         await replaceSpaceMembers(result.id, members.value);
       } catch {

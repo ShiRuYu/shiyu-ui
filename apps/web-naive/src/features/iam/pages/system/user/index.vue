@@ -5,7 +5,7 @@ import type {
 } from '#/adapter/vxe-table';
 import type { SystemUserApi } from '#/features/iam/api';
 
-import { ref } from 'vue';
+import { onActivated, ref } from 'vue';
 
 import { Page, useVbenModal } from '@vben/common-ui';
 import { Plus } from '@vben/icons';
@@ -191,6 +191,19 @@ const [Grid, gridApi] = useVbenVxeGrid({
 function refreshGrid() {
   gridApi.query();
 }
+
+// keepAlive 缓存时切走只 deactivate、不卸载，切回不会重跑
+// onMounted/网格 init，表格会停在切走时的状态（曾出现切回显示
+// 0 条、刷新才恢复）。切回时主动重查一次；首次激活紧跟挂载，
+// 网格 autoLoad 已在加载，跳过避免重复请求。
+let firstActivation = true;
+onActivated(() => {
+  if (firstActivation) {
+    firstActivation = false;
+    return;
+  }
+  refreshGrid();
+});
 </script>
 <template>
   <Page auto-content-height>

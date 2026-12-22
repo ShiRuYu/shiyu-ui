@@ -35,6 +35,7 @@ vi.mock('naive-ui', async (importOriginal) => ({
 import SpacesPage from './index.vue';
 
 interface ViewModel {
+  members: { principalId?: number; principalType: string; spaceRole: string }[];
   open: (space: { id: number }) => Promise<void>;
   save: () => Promise<void>;
 }
@@ -80,7 +81,22 @@ describe('knowledge space membership safety', () => {
     wrapper.unmount();
   });
 
-  it('preserves loaded members when saving space settings', async () => {
+  it('skips member replacement when members are unchanged', async () => {
+    // Seeded spaces may have no member rows; replacing with the loaded
+    // (possibly empty) list would be rejected for having no ADMIN, so an
+    // as-is save must not call replaceSpaceMembers at all.
+    api.getSpaceMembers.mockResolvedValue([]);
+    const wrapper = shallowMount(SpacesPage);
+    const view = wrapper.vm as unknown as ViewModel;
+    await view.open({ id: 7 });
+
+    await view.save();
+    expect(api.updateSpace).toHaveBeenCalled();
+    expect(api.replaceSpaceMembers).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it('replaces members when they were edited', async () => {
     const members = [
       { principalId: 12, principalType: 'USER', spaceRole: 'EDITOR' },
     ];
@@ -88,6 +104,7 @@ describe('knowledge space membership safety', () => {
     const wrapper = shallowMount(SpacesPage);
     const view = wrapper.vm as unknown as ViewModel;
     await view.open({ id: 7 });
+    view.members[0]!.spaceRole = 'ADMIN';
 
     await view.save();
     expect(api.replaceSpaceMembers).toHaveBeenCalledWith(7, members);

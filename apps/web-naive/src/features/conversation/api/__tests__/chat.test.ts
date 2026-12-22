@@ -450,4 +450,22 @@ describe('conversation chat facade', () => {
       expect.any(Function),
     );
   });
+
+  it('sends a caller-supplied idempotency key verbatim for create retries', async () => {
+    await createConversation(
+      { title: 'Chat' },
+      { idempotencyKey: 'stable-key-1' },
+    );
+    await createConversation(
+      { title: 'Chat' },
+      { idempotencyKey: 'stable-key-1' },
+    );
+    const createCalls = requestMock.post.mock.calls.filter(
+      ([url]) => url === '/api/conversation/conversations',
+    );
+    expect(createCalls).toHaveLength(2);
+    for (const [, , options] of createCalls) {
+      expect(options.headers['Idempotency-Key']).toBe('stable-key-1');
+    }
+  });
 });

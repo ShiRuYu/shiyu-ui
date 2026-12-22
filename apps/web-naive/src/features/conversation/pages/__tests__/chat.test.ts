@@ -54,6 +54,8 @@ import ChatPage from '../chat.vue';
 interface ViewModel {
   activeConversationId?: string;
   canSend: boolean;
+  conversations: Array<{ id: string; title?: string }>;
+  newConversation: () => void;
   editingMessageId?: string;
   editingText: string;
   input: string;
@@ -200,6 +202,39 @@ describe('chat page identity and selection', () => {
       conversationId: 'created',
       prompt: 'hello',
     });
+    wrapper.unmount();
+  });
+
+  it('reuses one idempotency key when creation is retried, then rotates it for an explicit new conversation', async () => {
+    // First create attempt fails client-side (e.g. lost response after the
+    // server committed); resending the same prompt must replay with the
+    // same key instead of creating a second same-titled conversation.
+    api.createConversation.mockRejectedValueOnce(new Error('gateway error'));
+    const { view, wrapper } = mountChat();
+    await flushPromises();
+    view.input = 'hello';
+    await view.sendMessage();
+    expect(api.start).not.toHaveBeenCalled();
+    await view.sendMessage();
+
+    expect(api.createConversation).toHaveBeenCalledTimes(2);
+    const firstKey = api.createConversation.mock.calls[0]?.[1]?.idempotencyKey;
+    const retryKey = api.createConversation.mock.calls[1]?.[1]?.idempotencyKey;
+    expect(firstKey).toBeTruthy();
+    expect(retryKey).toBe(firstKey);
+    expect(api.start).toHaveBeenCalledTimes(1);
+    expect(view.conversations.map((item) => item.id)).toEqual(['created']);
+
+    // An explicit new conversation is a new logical creation: fresh key,
+    // and the replayed/existing id is not listed twice.
+    view.newConversation();
+    view.input = 'hello';
+    await view.sendMessage();
+    expect(api.createConversation).toHaveBeenCalledTimes(3);
+    const newKey = api.createConversation.mock.calls[2]?.[1]?.idempotencyKey;
+    expect(newKey).toBeTruthy();
+    expect(newKey).not.toBe(firstKey);
+    expect(view.conversations.map((item) => item.id)).toEqual(['created']);
     wrapper.unmount();
   });
 

@@ -108,6 +108,26 @@ describe('knowledge store persistence fallback', () => {
     expect(store.difficultyScale?.name).toBe('Current scale');
   });
 
+  it('keeps education spaces switchable in the platform entry', async () => {
+    const educationSpace = {
+      ...defaultSpace,
+      code: 'DEMO_EDU_MATH',
+      domainCode: 'EDUCATION' as const,
+      id: 1,
+      name: '七年级数学知识库',
+    };
+    knowledgeApiMock.getSpaces.mockResolvedValue({
+      items: [educationSpace, defaultSpace],
+    });
+    const store = useKnowledgeStore();
+    await store.loadSpaces();
+
+    expect(store.spaces.map((space) => space.id)).toEqual([1, 7]);
+    expect(store.spaceOptions.map((option) => option.value)).toEqual([1, 7]);
+    await store.switchSpace(1);
+    expect(store.activeSpaceId).toBe(1);
+  });
+
   it('does not restore pending spaces after reset', async () => {
     const result = deferred<{ items: KnowledgeSpace[] }>();
     knowledgeApiMock.getSpaces.mockReturnValueOnce(result.promise);

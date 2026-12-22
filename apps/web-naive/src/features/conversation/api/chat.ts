@@ -256,17 +256,27 @@ async function listConversations(offset = 0, limit = 50) {
   );
 }
 
-async function createConversation(data: {
-  model?: string;
-  platform?: string;
-  sceneType?: string;
-  systemPrompt?: string;
-  title?: string;
-}) {
+async function createConversation(
+  data: {
+    model?: string;
+    platform?: string;
+    sceneType?: string;
+    systemPrompt?: string;
+    title?: string;
+  },
+  options: { idempotencyKey?: string } = {},
+) {
+  // Callers retrying one logical creation must pass the same key so the
+  // backend replays the already-created conversation instead of creating a
+  // same-titled duplicate; a fresh key is only for a new logical creation.
   return requestClient.post<ChatApi.Conversation>(
     '/api/conversation/conversations',
     { ...data, sceneType: data.sceneType ?? 'chat' },
-    { headers: { 'Idempotency-Key': crypto.randomUUID() } },
+    {
+      headers: {
+        'Idempotency-Key': options.idempotencyKey ?? crypto.randomUUID(),
+      },
+    },
   );
 }
 

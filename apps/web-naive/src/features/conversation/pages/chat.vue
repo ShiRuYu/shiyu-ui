@@ -102,6 +102,13 @@ const notice = useMessage();
 let disposed = false;
 let latestConversationRequest = 0;
 let currentSendMode: RuntimeMode | undefined;
+// One logical new-conversation creation keeps one idempotency key across
+// retries: if the create request fails after the server committed it (lost
+// response, gateway error), resending the same prompt replays that
+// conversation instead of creating another same-titled one. The key is
+// dropped once creation succeeds, the draft changes, or the user switches
+// to another/new conversation.
+let pendingCreation: { fingerprint: string; key: string } | undefined;
 const {
   dispose: disposeGenerationStream,
   loading,
@@ -190,12 +197,20 @@ async function sendMessage(promptOverride?: string) {
   let conversationId = activeConversationId.value;
   try {
     if (!conversationId) {
-      const created = await createConversation({
-        platform,
-        model,
-        title: prompt.slice(0, 40),
-        sceneType: sendMode,
-      });
+      const title = prompt.slice(0, 40);
+      const fingerprint = JSON.stringify([sendMode, title, platform, model]);
+      if (!pendingCreation || pendingCreation.fingerprint !== fingerprint)
+        pendingCreation = { fingerprint, key: crypto.randomUUID() };
+      const created = await createConversation(
+        {
+          platform,
+          model,
+          title,
+          sceneType: sendMode,
+        },
+        { idempotencyKey: pendingCreation.key },
+      );
+      pendingCreation = undefined;
       if (disposed) return;
       conversationId = created.id;
       activeConversationId.value = conversationId;
@@ -289,6 +304,8 @@ async function sendMessage(promptOverride?: string) {
 
 async function loadConversation(id: string, allowBusy = false) {
   if (!allowBusy && (sending.value || loading.value)) return;
+  // Switching conversations abandons any unconfirmed creation attempt.
+  pendingCreation = undefined;
   const requestId = ++latestConversationRequest;
   switchingConversation.value = true;
   try {
@@ -345,6 +362,7 @@ async function saveEdit() {
 
 function newConversation() {
   if (sending.value || loading.value) return;
+  pendingCreation = undefined;
   latestConversationRequest += 1;
   switchingConversation.value = false;
   resetSelection();

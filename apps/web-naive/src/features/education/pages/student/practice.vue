@@ -119,7 +119,7 @@ const wrongColumns: DataTableColumns<EducationQuestionApi.WrongPracticeQuestion>
     },
   ];
 
-async function loadQuestions() {
+async function loadQuestions(options?: { preservePage?: boolean }) {
   loading.value = true;
   loadFailed.value = false;
   try {
@@ -132,7 +132,7 @@ async function loadQuestions() {
       grade.value = student?.grade ?? null;
     }
     if (grade.value === null) throw new Error('当前账号未关联学生档案');
-    pageNum.value = 1;
+    if (!options?.preservePage) pageNum.value = 1;
     questions.value = await getPracticeQuestions(
       filterSubject.value,
       grade.value,
@@ -180,17 +180,28 @@ onMounted(async () => {
   await loadQuestions();
 });
 
-watch(activeTab, async (tab) => {
-  if (tab === 'wrong') {
-    wrongLoadFailed.value = false;
-    try {
-      wrongQuestions.value = await getWrongPracticeQuestions();
-    } catch (error) {
-      console.error('Failed to load wrong questions:', error);
-      wrongLoadFailed.value = true;
-      message.error('错题加载失败，请重试');
-    }
+async function loadWrongQuestions() {
+  wrongLoadFailed.value = false;
+  try {
+    wrongQuestions.value = await getWrongPracticeQuestions();
+  } catch (error) {
+    console.error('Failed to load wrong questions:', error);
+    wrongLoadFailed.value = true;
+    message.error('错题加载失败，请重试');
   }
+}
+
+watch(activeTab, async (tab) => {
+  if (tab === 'wrong') await loadWrongQuestions();
+});
+
+// 题目练习是本页的子路由：进入子页时本页不卸载、onMounted 不重跑，
+// activeTab 也未变化，所以提交答对后返回列表时错题的连续答对等统计
+// 仍是旧数据。子路由返回列表时主动重新拉取，无需刷新整页。
+watch(isChildRoute, async (isChild, wasChild) => {
+  if (isChild || !wasChild) return;
+  if (filterSubject.value) await loadQuestions({ preservePage: true });
+  if (activeTab.value === 'wrong') await loadWrongQuestions();
 });
 </script>
 
@@ -206,9 +217,9 @@ watch(activeTab, async (tab) => {
             :options="subjectOptions"
             placeholder="请选择学科"
             style="width: 180px"
-            @update:value="loadQuestions"
+            @update:value="() => loadQuestions()"
           />
-          <NButton @click="loadQuestions">筛选</NButton>
+          <NButton @click="() => loadQuestions()">筛选</NButton>
         </NSpace>
         <NDataTable
           :columns="columns"

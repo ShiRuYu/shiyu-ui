@@ -12,6 +12,7 @@ import {
   NPopconfirm,
   NSelect,
   NSpace,
+  NSpin,
   NTag,
 } from 'naive-ui';
 
@@ -25,6 +26,7 @@ import {
 import { PlatformWorkspaceShell } from '#/shared';
 
 const approvals = ref<RuntimeApproval[]>([]);
+const loading = ref(false);
 const error = ref(false);
 const actionError = ref('');
 const busyId = ref<null | string>(null);
@@ -52,6 +54,12 @@ const visibleApprovals = computed(() => {
   return approvals.value.filter((item) => statuses.includes(item.status));
 });
 
+const pendingCount = computed(
+  () =>
+    approvals.value.filter((item) => ACTIONABLE_STATUSES.includes(item.status))
+      .length,
+);
+
 const emptyDescription = computed(() =>
   statusFilter.value === 'pending'
     ? '暂无待审批工具调用'
@@ -76,6 +84,7 @@ function formatApprovalArguments(value?: string) {
 
 async function loadApprovals() {
   const requestId = ++latestRequestId;
+  loading.value = true;
   error.value = false;
   try {
     const result = (await listRuntimeApprovals()) ?? [];
@@ -84,6 +93,9 @@ async function loadApprovals() {
   } catch {
     if (disposed || requestId !== latestRequestId) return;
     error.value = true;
+  } finally {
+    // 无论有无待审批数据（或请求失败），最新一次请求结束即停转。
+    if (!disposed && requestId === latestRequestId) loading.value = false;
   }
 }
 
@@ -152,7 +164,7 @@ onUnmounted(() => {
     <NAlert v-if="actionError" type="warning" :bordered="false">
       {{ actionError }}
     </NAlert>
-    <NSpace class="filter-bar">
+    <NSpace class="filter-bar" align="center">
       <NSelect
         v-model:value="statusFilter"
         :options="[
@@ -162,12 +174,14 @@ onUnmounted(() => {
         ]"
         style="width: 160px"
       />
+      <span>待处理：{{ pendingCount }}</span>
+      <NSpin v-if="loading" size="small" />
     </NSpace>
     <NEmpty
-      v-if="!visibleApprovals.length"
+      v-if="!loading && !visibleApprovals.length"
       :description="emptyDescription"
     />
-    <NList v-else bordered>
+    <NList v-else-if="visibleApprovals.length" bordered>
       <NListItem v-for="item in visibleApprovals" :key="item.id">
         <NSpace justify="space-between" style="width: 100%">
           <div style="flex: 1; min-width: 0">

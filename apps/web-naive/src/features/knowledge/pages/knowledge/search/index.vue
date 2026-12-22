@@ -26,6 +26,8 @@ import { searchKnowledge } from '#/features/knowledge/api';
 import KnowledgeSpaceHeader from '#/features/knowledge/ui/knowledge-space-header.vue';
 import { useKnowledgeStore } from '#/store';
 
+import { highlightedParts } from './highlight';
+
 const message = useMessage();
 const store = useKnowledgeStore();
 const { activeSpaceId } = storeToRefs(store);
@@ -84,37 +86,6 @@ function resetResults() {
   hits.value = [];
   searched.value = false;
   searchError.value = false;
-}
-function highlightedParts(content: string) {
-  if (!content) return [];
-  // 中文按字分词：单字也参与高亮；英文仍按词分。
-  const terms: string[] = [];
-  for (const item of query.value.trim().split(/\s+/).filter(Boolean)) {
-    if (/[\u4e00-\u9fff]/.test(item)) terms.push(...item.split(''));
-    else terms.push(item);
-  }
-  if (terms.length === 0) return [{ matched: false, text: content }];
-
-  const pattern = new RegExp(
-    terms
-      .map((term) => term.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`))
-      .join('|'),
-    'gi',
-  );
-  const parts: Array<{ matched: boolean; text: string }> = [];
-  let cursor = 0;
-  for (const match of content.matchAll(pattern)) {
-    const index = match.index ?? cursor;
-    if (index > cursor) {
-      parts.push({ matched: false, text: content.slice(cursor, index) });
-    }
-    parts.push({ matched: true, text: match[0] });
-    cursor = index + match[0].length;
-  }
-  if (cursor < content.length) {
-    parts.push({ matched: false, text: content.slice(cursor) });
-  }
-  return parts;
 }
 watch(activeSpaceId, resetResults);
 
@@ -253,6 +224,7 @@ onUnmounted(() => {
               <template
                 v-for="(part, partIndex) in highlightedParts(
                   hit.highlight || hit.content,
+                  query,
                 )"
                 :key="`${hit.chunkId}-${partIndex}`"
               >

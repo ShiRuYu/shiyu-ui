@@ -94,11 +94,12 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
           pageSize: 100,
         });
         if (requestGeneration !== generation) return;
-        // The platform entry manages all non-education spaces. The education
-        // entry is explicitly scoped by the server to EDUCATION.
-        spaces.value = domainCode
-          ? result.items
-          : result.items.filter((space) => space.domainCode !== 'EDUCATION');
+        // Keep every visible space (education included): the spaces page
+        // lists all domains and offers switch/edit/rebuild for each, so
+        // filtering EDUCATION out here made switchSpace() a silent no-op
+        // for those rows and hid them from every space dropdown. The
+        // server already permission-filters the list.
+        spaces.value = result.items;
         loadedDomainCode.value = domainCode;
         const savedId = Number(
           readStorage(storageKey(ACTIVE_SPACE_KEY, domainCode)),
