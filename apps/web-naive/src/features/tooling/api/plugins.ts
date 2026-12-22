@@ -46,3 +46,7 @@ export function uninstallPlugin(pluginId: string) {
 export function rescanPlugins() {
   return requestClient.post('/api/tooling/plugins/scan');
 }
+
+export interface PluginMarketEntry { id: string; version?: string; source?: string; manifest?: string; enabled?: boolean }
+export function listPluginMarket() { return requestClient.get<PluginMarketEntry[]>('/api/tooling/plugins/market'); }
+export function installPluginFromMarket(pluginId: string) { return requestClient.post(`/api/tooling/plugins/market/${pluginId}/install`); }

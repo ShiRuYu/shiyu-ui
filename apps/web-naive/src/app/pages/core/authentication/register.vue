@@ -64,7 +64,7 @@ function captchaSuffix() {
   }
   return h('img', {
     alt: '图形验证码，点击刷新',
-    class: 'h-10 w-24 cursor-pointer rounded border object-cover',
+    class: 'h-10 w-[120px] shrink-0 cursor-pointer rounded border object-contain',
     onClick: () => void refreshCaptcha(),
     src: captchaImage.value,
     title: '点击刷新验证码',
@@ -212,8 +212,13 @@ const formSchema = computed((): VbenFormSchema[] => {
             h(
               'a',
               {
-                class: 'vben-link ml-1',
-                href: '',
+                class: 'vben-link ml-1 cursor-pointer',
+                href: '#',
+                onClick: (e: Event) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  message.info('隐私政策与服务条款：注册即表示同意平台服务条款与隐私政策。');
+                },
               },
               `${$t('authentication.privacyPolicy')} & ${$t('authentication.terms')}`,
             ),

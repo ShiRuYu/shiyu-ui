@@ -29179,6 +29179,36 @@
         ]
       }
     },
+    "/api/tooling/plugins/market/{pluginId}/install": {
+      "post": {
+        "operationId": "installFromMarket",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pluginId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultVoid"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "插件系统"
+        ]
+      }
+    },
     "/api/tooling/plugins/scan": {
       "post": {
         "operationId": "rescan",

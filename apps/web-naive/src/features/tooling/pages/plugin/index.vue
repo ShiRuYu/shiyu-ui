@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PluginInfo } from '#/features/tooling/api';
+import type { PluginInfo, PluginMarketEntry } from '#/features/tooling/api';
 
 import { onMounted, onUnmounted, ref } from 'vue';
 
@@ -16,6 +16,8 @@ import {
 
 import { message } from '#/adapter/naive';
 import {
+  installPluginFromMarket,
+  listPluginMarket,
   listPlugins,
   rescanPlugins,
   startPlugin,
@@ -25,6 +27,7 @@ import {
 import { PlatformWorkspaceShell } from '#/shared';
 
 const plugins = ref<PluginInfo[]>([]);
+const market = ref<PluginMarketEntry[]>([]);
 const error = ref(false);
 const busyId = ref<null | string>(null);
 let disposed = false;
@@ -77,6 +80,7 @@ async function loadPlugins() {
     const result = (await listPlugins()) ?? [];
     if (disposed || requestId !== latestRequestId) return;
     plugins.value = result;
+    market.value = (await listPluginMarket().catch(() => [])) ?? [];
   } catch {
     if (disposed || requestId !== latestRequestId) return;
     error.value = true;
@@ -103,6 +107,12 @@ async function runLifecycle(
   }
 }
 
+function marketName(e: PluginMarketEntry) { try { return JSON.parse(e.manifest || '{}').name || e.id; } catch { return e.id; } }
+async function onInstall(entry: PluginMarketEntry) {
+  busyId.value = entry.id;
+  try { await installPluginFromMarket(entry.id); message.success('安装插件成功'); await loadPlugins(); }
+  catch { message.error('安装插件失败，请稍后重试'); } finally { busyId.value = null; }
+}
 async function onRescan() {
   if (busyId.value) return;
   busyId.value = '__scan__';
@@ -132,7 +142,17 @@ onUnmounted(() => {
     <NAlert v-if="error" type="warning" :bordered="false">
       暂未发现可安装插件，请先配置受信任发布者或开发模式插件。
     </NAlert>
-    <NEmpty v-else-if="!plugins.length" description="暂无可安装插件" />
+    <template v-else-if="!plugins.length">
+      <NList v-if="market.length" bordered>
+        <NListItem v-for="entry in market.filter((e) => e.enabled)" :key="entry.id">
+          <NSpace justify="space-between" align="center" style="width: 100%">
+            <span><strong>{{ marketName(entry) }}</strong><small>{{ entry.version }}</small></span>
+            <NButton size="small" type="primary" :loading="busyId === entry.id" @click="onInstall(entry)">安装</NButton>
+          </NSpace>
+        </NListItem>
+      </NList>
+      <NEmpty v-else description="暂无可安装插件" />
+    </template>
     <template v-else>
       <NSpace class="toolbar">
         <NButton

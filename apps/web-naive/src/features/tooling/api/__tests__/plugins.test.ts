@@ -4,6 +4,8 @@ const requestMock = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 vi.mock('#/shared/api/request', () => ({ requestClient: requestMock }));
 
 import {
+  installPluginFromMarket,
+  listPluginMarket,
   listPlugins,
   rescanPlugins,
   startPlugin,
@@ -67,6 +69,16 @@ describe('tooling plugin facade', () => {
     expect(requestMock.post).toHaveBeenNthCalledWith(
       4,
       '/api/tooling/plugins/scan',
+    );
+  });
+  it('lists market and installs builtin plugin', async () => {
+    requestMock.get.mockResolvedValue([{ id: 'edu-calculator', enabled: true }]);
+    requestMock.post.mockResolvedValue({});
+    await listPluginMarket();
+    await installPluginFromMarket('edu-calculator');
+    expect(requestMock.get).toHaveBeenCalledWith('/api/tooling/plugins/market');
+    expect(requestMock.post).toHaveBeenCalledWith(
+      '/api/tooling/plugins/market/edu-calculator/install',
     );
   });
 });
