@@ -8,6 +8,7 @@ import { NButton, NCard, NInputNumber, NSelect, NSpace, NSpin } from 'naive-ui';
 import { listTutorKnowledge, practice } from '#/features/education';
 import { $t } from '#/locales';
 import { accessibleCombobox as vAccessibleCombobox } from '#/shared/directives/accessible-combobox';
+import { renderSafeMarkdown } from '#/utils/markdown';
 
 import TutorNavigation from '../TutorNavigation.vue';
 
@@ -109,7 +110,13 @@ async function handlePractice() {
 
       <NSpin :show="loading">
         <div v-if="result" class="bg-muted rounded p-4">
-          <pre class="whitespace-pre-wrap text-sm">{{ result }}</pre>
+          <!-- renderSafeMarkdown 先全量转义再加标签，模型输出无法注入 HTML -->
+          <!-- eslint-disable vue/no-v-html -->
+          <div
+            class="whitespace-pre-wrap text-sm"
+            v-html="renderSafeMarkdown(result)"
+          ></div>
+          <!-- eslint-enable vue/no-v-html -->
         </div>
         <div v-else class="py-10 text-center text-muted-foreground">
           {{ $t('ai-tutor.practiceEmptyHint') }}

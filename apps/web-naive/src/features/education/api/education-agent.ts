@@ -40,6 +40,9 @@ export namespace EducationAgentApi {
   }
 }
 
+// AI 讲解/练习/规划/报告都是同步等模型生成，远超默认 10s 超时
+const TUTOR_REQUEST_TIMEOUT = 120_000;
+
 function listTutorKnowledge() {
   return requestClient.get<EducationAgentApi.TutorKnowledge[]>(
     '/api/education/student-tutor/knowledge',
@@ -50,6 +53,7 @@ function teach(data: EducationAgentApi.TeachRequest) {
   return requestClient.post<EducationAgentApi.TutorResponse>(
     '/api/education/student-tutor/teach',
     data,
+    { timeout: TUTOR_REQUEST_TIMEOUT },
   );
 }
 
@@ -57,6 +61,7 @@ function practice(data: EducationAgentApi.PracticeRequest) {
   return requestClient.post<EducationAgentApi.TutorResponse>(
     '/api/education/student-tutor/practice',
     data,
+    { timeout: TUTOR_REQUEST_TIMEOUT },
   );
 }
 
@@ -64,6 +69,7 @@ function generatePlan(data: EducationAgentApi.PlannerRequest) {
   return requestClient.post<EducationAgentApi.TutorResponse>(
     '/api/education/student-tutor/plan',
     data,
+    { timeout: TUTOR_REQUEST_TIMEOUT },
   );
 }
 
@@ -71,6 +77,7 @@ function generateReport(data: EducationAgentApi.ReportRequest) {
   return requestClient.post<EducationAgentApi.TutorResponse>(
     '/api/education/student-tutor/report',
     data,
+    { timeout: TUTOR_REQUEST_TIMEOUT },
   );
 }
 

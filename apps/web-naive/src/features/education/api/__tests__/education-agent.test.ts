@@ -33,5 +33,9 @@ describe('student tutor transport', () => {
     for (const [, body] of requestMock.post.mock.calls) {
       expect(body).not.toHaveProperty('studentId');
     }
+    // 同步等模型生成的请求放宽到 120s，避免默认 10s 超时
+    for (const [, , config] of requestMock.post.mock.calls) {
+      expect(config).toEqual({ timeout: 120_000 });
+    }
   });
 });

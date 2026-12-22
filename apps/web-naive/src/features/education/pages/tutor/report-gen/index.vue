@@ -8,6 +8,7 @@ import { NButton, NCard, NSelect, NSpace, NSpin } from 'naive-ui';
 import { type EducationAgentApi, generateReport } from '#/features/education';
 import { $t } from '#/locales';
 import { accessibleCombobox as vAccessibleCombobox } from '#/shared/directives/accessible-combobox';
+import { renderSafeMarkdown } from '#/utils/markdown';
 
 import TutorNavigation from '../TutorNavigation.vue';
 
@@ -72,7 +73,13 @@ async function handleReport() {
           <div v-if="recordCount !== null" class="mb-2 text-sm">
             学习记录：{{ recordCount }}；平均分：{{ averageScore ?? '无数据' }}
           </div>
-          <pre class="whitespace-pre-wrap text-sm">{{ result }}</pre>
+          <!-- renderSafeMarkdown 先全量转义再加标签，模型输出无法注入 HTML -->
+          <!-- eslint-disable vue/no-v-html -->
+          <div
+            class="whitespace-pre-wrap text-sm"
+            v-html="renderSafeMarkdown(result)"
+          ></div>
+          <!-- eslint-enable vue/no-v-html -->
           <div v-if="sources.length" class="mt-4 text-sm">
             <strong>统计来源</strong>
             <ul class="mt-2 list-disc pl-5">
