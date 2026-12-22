@@ -23436,6 +23436,27 @@
         ]
       }
     },
+    "/api/iam/auth/register-options": {
+      "get": {
+        "operationId": "registerOptions",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Register options",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
     "/api/iam/auth/send-verification-code": {
       "post": {
         "operationId": "sendVerificationCode",

@@ -12,6 +12,7 @@ import { message } from '#/adapter/naive';
 import {
   captchaApi,
   registerApi,
+  registerOptionsApi,
   sendVerificationCodeApi,
 } from '#/features/iam';
 
@@ -70,10 +71,19 @@ function captchaSuffix() {
   });
 }
 
-onMounted(() => void refreshCaptcha());
+const emailVerificationRequired = ref(true);
+onMounted(async () => {
+  void refreshCaptcha();
+  try {
+    const options = await registerOptionsApi();
+    emailVerificationRequired.value = options.emailVerificationRequired;
+  } catch {
+    // 探不到选项时保持严格模式（展示邮箱验证码）。
+  }
+});
 
 const formSchema = computed((): VbenFormSchema[] => {
-  return [
+  const fields: VbenFormSchema[] = [
     {
       component: 'VbenInput',
       componentProps: {
@@ -214,6 +224,11 @@ const formSchema = computed((): VbenFormSchema[] => {
       }),
     },
   ];
+  return emailVerificationRequired.value
+    ? fields
+    : fields.filter(
+        (field) => field.fieldName !== 'email' && field.fieldName !== 'emailCode',
+      );
 });
 
 async function handleSubmit(value: Recordable<any>) {

@@ -35,13 +35,13 @@ export namespace AuthApi {
     username: string;
     password: string;
     /** 注册邮箱 */
-    email: string;
+    email?: string;
     /** 用户输入的图形验证码 */
     captcha: string;
     /** 图形验证码 key（从 /api/iam/auth/captcha 获取） */
     captchaKey: string;
     /** 发到注册邮箱的 6 位验证码 */
-    emailCode: string;
+    emailCode?: string;
   }
 
   /**
@@ -58,7 +58,7 @@ export namespace AuthApi {
 
   /** 忘记密码请求：字段与后端 ForgetPasswordRequest 一一对应。 */
   export interface ForgetPasswordParams {
-    email: string;
+    email?: string;
     newPassword: string;
     /** 邮箱验证码 */
     code: string;
@@ -87,6 +87,12 @@ export namespace AuthApi {
 
 export async function loginApi(data: AuthApi.LoginParams) {
   return requestClient.post<AuthApi.LoginResult>('/api/iam/auth/login', data);
+}
+
+export async function registerOptionsApi() {
+  return requestClient.get<{ emailVerificationRequired: boolean }>(
+    '/api/iam/auth/register-options',
+  );
 }
 
 export async function registerApi(data: AuthApi.RegisterParams) {

@@ -1,7 +1,6 @@
-import { useAccessStore } from '@vben/stores';
-
 import { requestClient } from '#/shared/api/request';
 import { consumeEventStream } from '#/shared/api/stream';
+import { apiFetch } from '#/shared/api/stream-fetch';
 
 export namespace ChatApi {
   export interface ChatRequest {
@@ -298,15 +297,9 @@ async function cancelGeneration(id: string) {
 
 /** Lets the chat cancellation request finish while the page is closing. */
 export function cancelGenerationOnUnload(id: string) {
-  const token = useAccessStore().accessToken;
-  const baseURL = requestClient.getBaseUrl() ?? '';
-  return fetch(
-    `${baseURL}/api/conversation/generations/${encodeURIComponent(id)}/cancel`,
-    {
-      method: 'POST',
-      headers: { Authorization: token ? `Bearer ${token}` : '' },
-      keepalive: true,
-    },
+  return apiFetch(
+    `/api/conversation/generations/${encodeURIComponent(id)}/cancel`,
+    { method: 'POST', keepalive: true },
   );
 }
 
@@ -422,15 +415,12 @@ async function chatStream(
           sceneType: 'agent',
         })
       ).id;
-    const token = useAccessStore().accessToken;
-    const baseURL = requestClient.getBaseUrl() ?? '';
-    const response = await fetch(
-      `${baseURL}/api/conversation/conversations/${conversationId}/agent-executions`,
+    const response = await apiFetch(
+      `/api/conversation/conversations/${conversationId}/agent-executions`,
       {
         method: 'POST',
         headers: {
           Accept: 'text/event-stream',
-          Authorization: token ? `Bearer ${token}` : '',
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
@@ -578,15 +568,11 @@ async function streamGeneration(
   while (!terminal) {
     if (Date.now() - startedAt >= STREAM_DEADLINE_MS || idleRounds >= MAX_IDLE_ROUNDS)
       throw new Error('Generation stream ended before a terminal event');
-    const accessStore = useAccessStore();
-    const token = accessStore.accessToken;
-    const baseURL = requestClient.getBaseUrl() ?? '';
-    const response = await fetch(
-      `${baseURL}/api/conversation/generations/${generationId}/events?afterSeq=${encodeURIComponent(lastEventId)}&follow=true&waitMs=30000`,
+    const response = await apiFetch(
+      `/api/conversation/generations/${generationId}/events?afterSeq=${encodeURIComponent(lastEventId)}&follow=true&waitMs=30000`,
       {
         headers: {
           Accept: 'text/event-stream',
-          Authorization: token ? `Bearer ${token}` : '',
           'Content-Type': 'application/json',
           ...(lastEventId !== '-1' ? { 'Last-Event-ID': lastEventId } : {}),
         },

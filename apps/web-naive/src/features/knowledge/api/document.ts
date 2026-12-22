@@ -1,8 +1,7 @@
 import type { KnowledgeDocument } from './enterprise';
 
-import { useAccessStore } from '@vben/stores';
-
 import { requestClient } from '#/shared/api/request';
+import { apiFetch } from '#/shared/api/stream-fetch';
 
 export interface KnowledgeDocumentSummary {
   docType: string;
@@ -106,10 +105,7 @@ export function getDocumentVersions(id: number) {
  * 需真机联调一次确认。
  */
 export async function previewDocument(id: number): Promise<Blob> {
-  const token = useAccessStore().accessToken;
-  const response = await fetch(`/api/knowledge/documents/${id}/preview`, {
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-  });
+  const response = await apiFetch(`/api/knowledge/documents/${id}/preview`);
   if (!response.ok) {
     throw new Error(`文档预览失败：${response.status}`);
   }

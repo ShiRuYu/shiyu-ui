@@ -1,5 +1,6 @@
 import { requestClient } from '#/shared/api/request';
 import { consumeEventStream } from '#/shared/api/stream';
+import { apiFetch } from '#/shared/api/stream-fetch';
 
 export namespace AgentApi {
   export interface AgentVersion {
@@ -117,17 +118,12 @@ async function executeAgentStream(
     signal?: AbortSignal;
   } = {},
 ): Promise<AgentStreamResult> {
-  const { useAccessStore } = await import('@vben/stores');
-  const accessStore = useAccessStore();
-  const token = accessStore.accessToken;
-  const baseURL = requestClient.getBaseUrl() ?? '';
-  const response = await fetch(
-    `${baseURL}/api/agent/executions/execute-stream?agentId=${encodeURIComponent(agentId)}`,
+  const response = await apiFetch(
+    `/api/agent/executions/execute-stream?agentId=${encodeURIComponent(agentId)}`,
     {
       body: JSON.stringify(data),
       headers: {
         Accept: 'text/event-stream',
-        Authorization: token ? `Bearer ${token}` : '',
         'Content-Type': 'application/json',
       },
       method: 'POST',

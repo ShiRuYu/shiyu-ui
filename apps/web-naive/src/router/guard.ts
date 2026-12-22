@@ -13,18 +13,7 @@ import {
 } from '#/store/must-change-password';
 
 import { generateAccess } from './access';
-
-/**
- * 安全解码 URL 片段：非法百分号编码（如 %E0%A4%A）会让 decodeURIComponent
- * 抛 URIError，守卫里未捕获会直接中断本次导航。解码失败时回退默认首页。
- */
-function safeDecodeURIComponent(value: string) {
-  try {
-    return decodeURIComponent(value);
-  } catch {
-    return preferences.app.defaultHomePath;
-  }
-}
+import { sanitizeRedirectPath } from './redirect';
 
 /**
  * 通用守卫配置
@@ -90,10 +79,9 @@ function setupAccessGuard(router: Router) {
         return true;
       }
       if (to.path === LOGIN_PATH && accessStore.accessToken) {
-        return safeDecodeURIComponent(
-          (to.query?.redirect as string) ||
-            userStore.userInfo?.homePath ||
-            preferences.app.defaultHomePath,
+        return sanitizeRedirectPath(
+          (to.query?.redirect as string) || userStore.userInfo?.homePath,
+          preferences.app.defaultHomePath,
         );
       }
       // 认证相关路由（/auth/*）直接放行，无需生成菜单
@@ -190,7 +178,9 @@ function setupAccessGuard(router: Router) {
         : to.fullPath)) as string;
 
     return {
-      ...router.resolve(safeDecodeURIComponent(redirectPath)),
+      ...router.resolve(
+        sanitizeRedirectPath(redirectPath, preferences.app.defaultHomePath),
+      ),
       replace: true,
     };
   });

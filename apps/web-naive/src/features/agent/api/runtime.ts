@@ -1,7 +1,6 @@
-import { useAccessStore } from '@vben/stores';
-
 import { requestClient } from '#/shared/api/request';
 import { consumeEventStream } from '#/shared/api/stream';
+import { apiFetch } from '#/shared/api/stream-fetch';
 
 import { assertStreamResponseOk } from './agent';
 
@@ -220,16 +219,10 @@ export async function cancelRuntimeRun(runId: string) {
 
 /** Lets the cancellation request finish while the page is closing. */
 export function cancelRuntimeRunOnUnload(runId: string) {
-  const token = useAccessStore().accessToken;
-  const baseURL = requestClient.getBaseUrl() ?? '';
-  return fetch(
-    `${baseURL}/api/agent/runs/${encodeURIComponent(runId)}/cancel`,
-    {
-      method: 'POST',
-      headers: { Authorization: token ? `Bearer ${token}` : '' },
-      keepalive: true,
-    },
-  );
+  return apiFetch(`/api/agent/runs/${encodeURIComponent(runId)}/cancel`, {
+    method: 'POST',
+    keepalive: true,
+  });
 }
 
 export async function getRuntimeRun(runId: string) {
@@ -278,8 +271,6 @@ export async function streamGenerationRuntimeEvents(
   const signal = options.signal;
   const waitMs = options.waitMs ?? 30000;
   const maxRounds = options.maxRounds ?? 5;
-  const token = useAccessStore().accessToken;
-  const baseURL = requestClient.getBaseUrl() ?? '';
   let cursor = Math.max(0, options.afterSeq ?? 0);
   let lastEventId = options.lastEventId;
   let lastRunId: string | undefined;
@@ -308,16 +299,15 @@ export async function streamGenerationRuntimeEvents(
   for (let round = 0; round < maxRounds && !terminal; round += 1) {
     if (signal?.aborted) break;
     const url =
-      `${baseURL}/api/agent/generations/${encodeURIComponent(generationId)}/runtime-events` +
+      `/api/agent/generations/${encodeURIComponent(generationId)}/runtime-events` +
       `?follow=true&waitMs=${waitMs}&afterSeq=${cursor}`;
     const headers: Record<string, string> = {
       Accept: 'text/event-stream',
-      Authorization: token ? `Bearer ${token}` : '',
     };
     if (lastEventId !== undefined && lastEventId !== '') {
       headers['Last-Event-ID'] = String(lastEventId);
     }
-    const response = await fetch(url, { headers, signal });
+    const response = await apiFetch(url, { headers, signal });
     await assertStreamResponseOk(response);
     await consumeEventStream(
       response,
