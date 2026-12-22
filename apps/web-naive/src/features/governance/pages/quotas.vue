@@ -30,6 +30,8 @@ import {
 } from '#/features/governance';
 import { PlatformWorkspaceShell } from '#/shared';
 
+import { useUsageRealtime } from '../composables/use-usage-realtime';
+
 const router = useRouter();
 const loading = ref(false);
 const error = ref(false);
@@ -130,6 +132,8 @@ function setPeriod(next: UsagePeriod) {
 }
 
 onMounted(() => void loadUsage());
+// 其他标签/会话产生用量时经 /ws/usage 推送，实时刷新聚合。
+useUsageRealtime(() => void loadUsage());
 onBeforeUnmount(() => {
   disposed = true;
   requestId += 1;

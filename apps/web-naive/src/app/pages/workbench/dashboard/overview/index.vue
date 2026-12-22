@@ -16,7 +16,11 @@ import { Activity, Cpu, Gauge, Server } from '@vben/icons';
 import { preferences } from '@vben/preferences';
 import { useUserStore } from '@vben/stores';
 
-import { getModelUsageApi, getUsageOverviewApi } from '#/features/governance';
+import {
+  getModelUsageApi,
+  getUsageOverviewApi,
+  useUsageRealtime,
+} from '#/features/governance';
 import { $t } from '#/locales';
 
 import AnalyticsVisitsSource from '../analytics/analytics-visits-source.vue';
@@ -124,6 +128,7 @@ async function fetchData() {
 }
 
 onMounted(fetchData);
+useUsageRealtime(() => void fetchData());
 </script>
 
 <template>
